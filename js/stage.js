@@ -266,7 +266,7 @@ export function mount(el, startValue) {
       l.line.setAttribute('x2', tx + lw / 2); l.line.setAttribute('y2', ty + lh / 2);
     }
   };
-  let raf = 0;
+  let raf = 0, ratio = Math.min(devicePixelRatio, 2), slow = 0;
   const frame = (now) => {
     raf = 0;
     const dt = Math.min(0.05, (now - st.last) / 1000 || 0.016); st.last = now;
@@ -279,6 +279,9 @@ export function mount(el, startValue) {
     xr.value += (st.x - xr.value) * (REDUCED ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(st.x - xr.value) < 0.002) xr.value = st.x;
     for (const s of shells) { s.material.depthWrite = xr.value < 0.4; s.castShadow = xr.value < 0.4; }
     const run = st.held ? 0 : dt;
+    // on a machine that cannot keep up, trade sharpness for smoothness
+    slow = run ? Math.max(0, slow + (dt > 0.03 ? 1 : -1)) : 0;
+    if (slow > 45 && ratio > 1) { slow = 0; ratio = Math.max(1, ratio - 0.35); renderer.setPixelRatio(ratio); renderer.setSize(st.w, st.h, false); }
     for (const w of waters) { // steady flow, and the slow turnover behind a shut valve
       const u = w.uniforms, d = w.userData;
       u.uP.value += run * 1.9 * d.speed * d.flow; u.uE.value += run * 0.62 * (1 - d.flow);
