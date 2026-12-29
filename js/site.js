@@ -5,6 +5,22 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const motion = document.documentElement.classList.contains('motion');
 
+  /* ---------- light and dark ---------- */
+  const root = document.documentElement;
+  const theme = $('.theme');
+  const paint = () => {
+    const dark = root.dataset.theme === 'dark';
+    theme.setAttribute('aria-checked', dark);
+    $('meta[name="theme-color"]').content = dark ? '#0F232C' : '#E8F0F2';
+  };
+  theme.hidden = false;
+  theme.addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.theme = root.dataset.theme; } catch { /* storage blocked: lasts for this visit */ }
+    paint();
+  });
+  paint();
+
   /* ---------- diagrams: play once when seen, replay on request ---------- */
   if (motion) {
     const seen = new IntersectionObserver((entries) => {
