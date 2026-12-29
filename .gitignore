@@ -2,3 +2,4 @@
 reference/
 docs/
 .claude/
+__pycache__/

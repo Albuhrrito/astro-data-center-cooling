@@ -1,0 +1,231 @@
+{
+ "pages": {
+  "cold-plates": 3,
+  "quick-disconnects": 3,
+  "coolant-distribution": 4,
+  "power": 5,
+  "racks": 3
+ },
+ "docs": {
+  "cold-plates": [
+   {
+    "part": "Cold plates",
+    "doc": "Single-Phase Direct-to-Chip Cold Plate Test Specification V1.0.0",
+    "asks": "18 tests needed to claim conformance. Design qualification only.",
+    "where": "Full document",
+    "url": "https://www.opencompute.org/wp-content/uploads/2026/10/OCP-Cold-Plate-Test-Specification-V1.0.0.pdf",
+    "points": [
+     "18 tests needed to claim conformance.",
+     "Design qualification only."
+    ]
+   },
+   {
+    "part": "Rack manifolds",
+    "doc": "Rack Manifold Requirements and Qualification Guideline",
+    "asks": "100 psig, then above 300 psig, burst at 3x working pressure or more, 0-150 psig for 5,000 cycles as an example, plus leak, flow, salt spray, shock and vibration.",
+    "where": "Qualification section",
+    "url": "https://www.opencompute.org/documents/ocp-white-paper-rack-manifold-requirements-and-qualification-v3-pdf/",
+    "points": [
+     "100 psig, then above 300 psig, burst at 3x working pressure or more, 0-150 psig for 5,000 cycles as an example, plus leak, flow, salt spray, shock and vibration."
+    ]
+   },
+   {
+    "part": "ORV3 blind-mate manifolds",
+    "doc": "Open Rack V3 Blind Mate Manifold Specification 1.0",
+    "asks": "150 psig at 60°C fluid, 14 days at 87°C then pressure, 30 N force check. Tensile on 10 tubing specimens, 5 as received and 5 after 40 days at 38°C.",
+    "where": "Sections 19.3-19.5",
+    "url": "https://www.opencompute.org/documents/open-rack-v3-blind-mate-manifold-specification-rev-1-0-review-april05-2024-pdf/",
+    "points": [
+     "150 psig at 60°C fluid, 14 days at 87°C then pressure, 30 N force check.",
+     "Tensile on 10 tubing specimens, 5 as received and 5 after 40 days at 38°C."
+    ]
+   },
+   {
+    "part": "Hoses and manual couplings",
+    "doc": "Manual Couplings and Hoses Best Practices",
+    "asks": "Hose assembly tensile per ASTM D380. Pressure ratings usually rest on burst at 4:1.",
+    "where": "Sections 3c, 4d",
+    "url": "https://www.opencompute.org/documents/ocp-manual-couplings-at-hoses-pdf/",
+    "points": [
+     "Hose assembly tensile per ASTM D380.",
+     "Pressure ratings usually rest on burst at 4:1."
+    ]
+   }
+  ],
+  "quick-disconnects": [
+   {
+    "part": "Quick disconnects",
+    "doc": "Universal Quick Disconnect (UQD) Specification V2.0.0",
+    "asks": "100 psi for 3 min, burst above 300 psi, 5,000 connect cycles, helium leak check. At least 5 samples per test.",
+    "where": "Section 9",
+    "url": "https://www.opencompute.org/wp-content/uploads/2026/10/OCP-Design-Spec_UQD_v2.0.0.pdf",
+    "points": [
+     "100 psi for 3 min, burst above 300 psi, 5,000 connect cycles, helium leak check.",
+     "At least 5 samples per test."
+    ]
+   },
+   {
+    "part": "Mini quick disconnects",
+    "doc": "MQD/MQDB OCP Design Specification V1.0.0",
+    "asks": "300 psig minimum proof pressure, connect and disconnect force, fluid loss, seal washout, hot and cold cycling.",
+    "where": "Section 5.3",
+    "url": "https://www.opencompute.org/wp-content/uploads/2026/10/MQD-MQDB-OCP-Design-Specification-1.0.0.pdf",
+    "points": [
+     "300 psig minimum proof pressure, connect and disconnect force, fluid loss, seal washout, hot and cold cycling."
+    ]
+   },
+   {
+    "part": "Large quick connectors",
+    "doc": "Large Quick Connector Specification V2.0.0",
+    "asks": "300 psig for 3 min, connected and disconnected. 72 hr salt spray, then 150 psi for 3 min. Under 5 Nm dry and 10 Nm wet connection torque after 100 cycles.",
+    "where": "Section 6",
+    "url": "https://www.opencompute.org/documents/large-quick-connector-specification-version-2-0-0-final-pdf/",
+    "points": [
+     "300 psig for 3 min, connected and disconnected.",
+     "72 hr salt spray, then 150 psi for 3 min.",
+     "Under 5 Nm dry and 10 Nm wet connection torque after 100 cycles."
+    ]
+   },
+   {
+    "part": "Blind-mate couplings",
+    "doc": "Pivoting Blind Mate Coupling (PBMC) Specification",
+    "asks": "300 psig for 3 min at 50°C, spillage, air inclusion, 200% flow surge, mate cycles.",
+    "where": "Section 7.1",
+    "url": "https://www.opencompute.org/documents/pbmc-design-specification1-0-final-pdf/",
+    "points": [
+     "300 psig for 3 min at 50°C, spillage, air inclusion, 200% flow surge, mate cycles."
+    ]
+   },
+   {
+    "part": "Blind-mate quick connectors",
+    "doc": "Open Rack V3 Blind Mate Quick Connector Specification (BMQC)",
+    "asks": "150 psig for 3 min at 50°C, 276 total mate cycles, mating force with misalignment, 120% torque.",
+    "where": "Section 11.1",
+    "url": "https://www.opencompute.org/documents/orv3-blind-mate-quick-connector-specification-rev01-04june2024-pdf/",
+    "points": [
+     "150 psig for 3 min at 50°C, 276 total mate cycles, mating force with misalignment, 120% torque."
+    ]
+   }
+  ],
+  "coolant-distribution": [
+   {
+    "part": "CDU joints and components",
+    "doc": "Project Deschutes: Data Center Facilities V.1.0.0",
+    "asks": "Each unqualified joint: 50 psig helium check, 150 psig for 1 hr, 0-300 psig for 5,000 cycles, burst to 500 psig, water hammer at 15-375 psig for 10,000 cycles.",
+    "where": "Section 23.1.2",
+    "url": "https://www.opencompute.org/documents/ocp-specification-deschutes-v1-0-pdf/",
+    "points": [
+     "Each unqualified joint: 50 psig helium check, 150 psig for 1 hr, 0-300 psig for 5,000 cycles, burst to 500 psig, water hammer at 15-375 psig for 10,000 cycles."
+    ]
+   },
+   {
+    "part": "CDUs, liquid to liquid",
+    "doc": "Liquid to Liquid CDU Test Methodology and Performance Rating",
+    "asks": "Pressure test after every mechanical and thermal test. Salt spray per ASTM B117.",
+    "where": "Section 3.3.3",
+    "url": "https://www.opencompute.org/documents/ocp-wp-l-lcdu-test-methodology-performance-rating-r1-pdf/",
+    "points": [
+     "Pressure test after every mechanical and thermal test.",
+     "Salt spray per ASTM B117."
+    ]
+   },
+   {
+    "part": "Pumping units",
+    "doc": "Reservoir and Pumping Unit Specification",
+    "asks": "Vibration from 5 to 500 Hz, 6 g and 12 g shock, 20 pump swap cycles, test to failure on 3 units.",
+    "where": "Sections 9, 10.7",
+    "url": "https://www.opencompute.org/documents/ocp-reservoir-and-pumping-unit-specification-v1-0-pdf/",
+    "points": [
+     "Vibration from 5 to 500 Hz, 6 g and 12 g shock, 20 pump swap cycles, test to failure on 3 units."
+    ]
+   },
+   {
+    "part": "Rear door heat exchangers",
+    "doc": "ACS Door Heat Exchanger Requirements Document for Open Rack",
+    "asks": "3x working pressure, pressure decay, helium leak. Tensile must hold 60% of strength after conditioning.",
+    "where": "Sections 12.1, 13.1",
+    "url": "https://www.opencompute.org/documents/acs-door-hx-open-compute-requirements-for-open-rack-rev1-0-1-pdf/",
+    "points": [
+     "3x working pressure, pressure decay, helium leak.",
+     "Tensile must hold 60% of strength after conditioning."
+    ]
+   },
+   {
+    "part": "Immersion-cooled parts",
+    "doc": "Server Component Immersion Material Compatibility Testing",
+    "asks": "14-day soak at 80°C, then weight, size and physical checks.",
+    "where": "Sections 5.3, 6.2",
+    "url": "https://www.opencompute.org/wp-content/uploads/2026/12/Server-Component-Immersion-Material-Compatibility-Testing-V1.5.0-FINAL.pdf",
+    "points": [
+     "14-day soak at 80°C, then weight, size and physical checks."
+    ]
+   }
+  ],
+  "power": [
+   {
+    "part": "Rack power connectors",
+    "doc": "Open Rack V3 HPR 2000A DC Power Output Connector Design Specification",
+    "asks": "50 g shock, vibration, 500 hr at 125°C, thermal shock from -55 to 85°C, 48 hr salt spray.",
+    "where": "Section 7",
+    "url": "https://www.opencompute.org/documents/ocp-orv3-hpr-2000a-dc-power-output-connector-rev1-0-0-final-pdf/",
+    "points": [
+     "50 g shock, vibration, 500 hr at 125°C, thermal shock from -55 to 85°C, 48 hr salt spray."
+    ]
+   },
+   {
+    "part": "Rack power cables",
+    "doc": "OCP ORv3 High Power (60A) AC WHIP Power Cable Specification V1.1.0",
+    "asks": "100 N pull repeated 25 times with 2 mm maximum movement, then 0.25 Nm twist. 25 plug cycles.",
+    "where": "Section 6.2",
+    "url": "https://www.opencompute.org/wp-content/uploads/2026/11/OCP-ORv3-High-Power-60A-AC-WHIP-Power-Cable-SPEC-Rev1.1.0.pdf",
+    "points": [
+     "100 N pull repeated 25 times with 2 mm maximum movement, then 0.25 Nm twist.",
+     "25 plug cycles."
+    ]
+   }
+  ],
+  "racks": [
+   {
+    "part": "Rack frames, ORV3 base",
+    "doc": "Open Rack V3 Base Specification V1.1",
+    "asks": "Caster compression above 1,400 lb and 700 lb creep at 90°C for up to 10 days (optional tests). Thread strip-out torque, 250 N push, 48 hr salt spray on the ground path.",
+    "where": "Sections 6.3, 6.6, 6.8, 11.2",
+    "url": "https://www.opencompute.org/documents/open-rack-base-specification-version-3-rev1-1-030524-pdf/",
+    "points": [
+     "Caster compression above 1,400 lb and 700 lb creep at 90°C for up to 10 days (optional tests).",
+     "Thread strip-out torque, 250 N push, 48 hr salt spray on the ground path."
+    ]
+   },
+   {
+    "part": "Rack frames, Meta ORV3",
+    "doc": "Meta Open Rack Frame V3 Specification 1.3",
+    "asks": "Support bracket latch pull-out of 400 N or more, 80 kg bracket load, 32 kg drop from 30 mm, 900 N strap pull.",
+    "where": "Sections 7.9, 12.8",
+    "url": "https://www.opencompute.org/documents/open-rack-version-meta-v3-rev1pt3-june032024-pdf/",
+    "points": [
+     "Support bracket latch pull-out of 400 N or more, 80 kg bracket load, 32 kg drop from 30 mm, 900 N strap pull."
+    ]
+   },
+   {
+    "part": "Rack frames, Open Rack Wide",
+    "doc": "Open Rack Wide (ORW) Base Specification, V1.0.1",
+    "asks": "Thread strip-out torque of 6.25-8 Nm and 48 hr salt spray on the ground path.",
+    "where": "Sections 4.3, 4.4",
+    "url": "https://www.opencompute.org/documents/open-rack-wide-orw-base-specification-v1-0-1-final-pdf/",
+    "points": [
+     "Thread strip-out torque of 6.25-8 Nm and 48 hr salt spray on the ground path."
+    ]
+   },
+   {
+    "part": "NVIDIA MGX racks and trays",
+    "doc": "MGX Accelerated Computing Rack and Trays Specification V1.2.0",
+    "asks": "217 psig manufacturing burst check, busbar vibration, shock, 50 mating cycles and plating checks, plus packaged shock and vibration.",
+    "where": "Sections 4.3, 6.6, 6.8",
+    "url": "https://www.opencompute.org/wp-content/uploads/2026/10/MGX-Accelerated-Computing-Rack-and-Trays-Specification-1.2.0-Final.pdf",
+    "points": [
+     "217 psig manufacturing burst check, busbar vibration, shock, 50 mating cycles and plating checks, plus packaged shock and vibration."
+    ]
+   }
+  ]
+ }
+}
