@@ -1,4 +1,4 @@
-"""Builds the eight pages of the site. Plain Python, nothing to install:
+"""Builds index.html. Plain Python, nothing to install:
   python tools/build.py
 Words and numbers are in this file, drawings in figs.py, spec data in specs.json (from make_specs.py).
 """
@@ -146,34 +146,49 @@ def letters(w):
     return f'<span class="sr">{w}</span><span aria-hidden="true">' + "".join(f'<i style="--i:{k}">{ch}</i>' for k, ch in enumerate(w)) + "</span>"
 
 
-def reader(chs):
-    """The scrolling PDF window. Several sections share one window with tabs."""
-    first = chs[0]
-    tabs = ""
-    if len(chs) > 1:
-        tabs = '<div class="tabs" role="group" aria-label="Section">' + "".join(
-            f'<button type="button" data-doc="{c["id"]}" data-pages="{SPECS["pages"][c["id"]]}" style="--c:var(--{c["c"]})" aria-pressed="{"true" if c is first else "false"}">{e(c["name"])}</button>' for c in chs) + "</div>"
+def reader(first):
+    """The scrolling PDF window."""
     n = SPECS["pages"][first["id"]]
     return f'''        <div class="reader" data-doc="{first["id"]}" data-pages="{n}" style="--c:var(--{first["c"]})">
           <div class="reader-top">
-            <h3>{"Spec sheets and OCP documents" if tabs else "Spec sheet and OCP documents"}</h3>
+            <h3>OCP documents</h3>
             <p class="reader-tools"><span class="count" aria-live="polite" hidden></span>
               <button type="button" class="zoom" data-z="-1" aria-label="Zoom out" hidden>−</button><button type="button" class="zoom" data-z="1" aria-label="Zoom in" hidden>+</button>
               <a class="lnk open" href="specs/{first["id"]}.pdf" target="_blank" rel="noopener">Open PDF</a></p>
-          </div>{tabs}
+          </div>
           <div class="reader-view" tabindex="0" role="region" aria-label="{e(first["name"])}, PDF pages" hidden></div>
         </div>'''
 
 
-COUPLING = '''        <div class="try">
-          <div class="stage" data-stage="coupling" data-label="3D model of a quick disconnect. Drag or use the arrow keys to turn it."></div>
-          <div class="try-side">
-            <h3>Plug it in yourself</h3>
-            <p>Slide the halves together. Two valves push each other open, and the coolant runs. Pull them apart and they shut again.</p>
-            <label for="join">Unplugged to plugged in</label>
-            <input type="range" id="join" min="0" max="100" value="0">
-            <p class="acts"><button class="btn btn-o" type="button" id="inside" aria-pressed="false">See inside</button></p>
-            <p class="hint">Drag the model to turn it.</p>
+# the 3D model in each chapter: heading, words, what the slider does
+MODELS = {
+    "cold-plates": ("Open up a cold plate", "Cool water enters over the middle of the chip, splits both ways between copper fins thinner than a fingernail, and leaves hot. Take the plate apart and the water keeps its path.",
+                    "Together to taken apart", "3D model of a cold plate on a chip, with its cover, flow guide, copper fins, screws and hoses."),
+    "quick-disconnects": ("Plug it in yourself", "A spring holds a valve shut in each half. Push the halves together and each one opens the other. Pull them apart and both close, while the rack side keeps flowing.",
+                          "Unplugged to plugged in", "3D model of a quick disconnect on a rack manifold. The two halves slide together."),
+    "coolant-distribution": ("Look inside a CDU", "Hot coolant from the servers passes its heat to building water between thin steel plates. The two never mix. Two pumps then send the coolant back.",
+                             "Pump speed", "3D model of a coolant distribution unit with its heat exchanger, two pumps, tank, filter and pipes."),
+    "power": ("Clip onto the busbar", "Rows of copper springs grip both sides of the busbar, so the current is shared across many small contacts. Each contact is where heat can build.",
+              "Unplugged to plugged in", "3D model of a rack power connector sliding onto a copper busbar."),
+    "racks": ("Slide out a server tray", "Power comes down the copper busbar at the back. Coolant runs up one manifold and down the other. Each tray joins both as it slides in.",
+              "Tray in to tray out", "3D model of an Open Rack V3 frame full of server trays."),
+}
+
+
+def model(c):
+    h, words, lab, alt = MODELS[c["id"]]
+    k = c["id"]
+    v = 60 if k == "coolant-distribution" else 100 if k in ("quick-disconnects", "power") else 0
+    return f'''        <div class="model">
+          <div class="stage" data-stage="{k}" data-label="{alt} Drag or use the arrow keys to turn it."><p class="no3d">This 3D model needs a browser with WebGL turned on. The drawing below shows the same part.</p></div>
+          <div class="model-bar">
+            <div><h3>{h}</h3><p>{words}</p></div>
+            <div class="model-ctl">
+              <label for="m-{k}">{lab}</label>
+              <input type="range" id="m-{k}" min="0" max="100" value="{v}">
+              <p class="acts"><button class="btn btn-o btn-s xray" type="button" aria-pressed="false">X-ray view</button> <button class="btn btn-o btn-s hold" type="button">Pause</button></p>
+              <p class="hint">Drag to turn. Simplified from the real part, not a maker’s drawing.</p>
+            </div>
           </div>
         </div>
 '''
@@ -205,7 +220,7 @@ def chapter(i, c):
           <p class="big">{"<br> ".join(e(s) for s in c["sub"])}</p>
         </header>
         <p class="lead">{"<br> ".join(e(s) for s in c["lead"])}</p>
-        <div class="bench">
+{model(c)}        <div class="bench">
           <figure class="fig" id="fig-{c["id"]}">
 {c["fig"]()}
             <button class="again" type="button" hidden>Pause</button>
@@ -214,7 +229,7 @@ def chapter(i, c):
 {tests}
           </ol>
         </div>
-{COUPLING if c["id"] == "quick-disconnects" else ""}{head}
+{head}
         <div class="branch" style="--n:{len(c["prods"])}">
           <svg class="elbow" viewBox="0 0 55 55" aria-hidden="true">{arcs("branch")}</svg>
           <ul class="prods">
@@ -223,7 +238,7 @@ def chapter(i, c):
         </div>
         <p class="terms">{e(c["terms"])}</p>
         <p class="ask"><span>{e(c["ask"])}</span> <a class="btn" href="#contact" data-part="{e(c["part"])}">Talk to an engineer</a></p>
-{reader([c])}
+{reader(c)}
       </div>
     </section>'''
 
@@ -373,21 +388,21 @@ def space():
         </div>
         <div class="web fig" style="--h:{H}px">
           <div class="col fly">
-            <h2 id="w1">What flies</h2>
+            <h3 id="w1">What flies</h3>
             <ul aria-labelledby="w1">
 {fl}
             </ul>
           </div>
           {svg(L, "lf")}
           <div class="col props">
-            <h2 id="w2">What we test</h2>
+            <h3 id="w2">What we test</h3>
             <ul aria-labelledby="w2">
 {pl}
             </ul>
           </div>
           {svg(R, "rt")}
           <div class="col ai">
-            <h2 id="w3">What cools, carries and powers AI</h2>
+            <h3 id="w3">What cools, carries and powers AI</h3>
             <ul aria-labelledby="w3">
 {al}
             </ul>
@@ -396,208 +411,30 @@ def space():
         <div class="shared" aria-live="polite"></div>'''
 
 
-# ------------------------------------------------------------------ the five problems
+# ------------------------------------------------------------------ the page
 BASE = "https://albuhrrito.github.io/astro-data-center-cooling/"
 MAIN = "https://www.astrotestlab.com/"
-T = {(c["id"], n): (c, d) for c in CH for n, d in c["tests"]}
-CP, QD, CD, PW, RK = (c["id"] for c in CH)
-
-PROBLEMS = [
-    dict(file="get-approved", state="approval", nav="Get my part approved", say="My customer hasn’t approved my part yet", do="We test it and give you a report to show them.",
-         who="For part makers selling to OEMs.", topic="drawing", button="Send a drawing or part"),
-    dict(file="second-supplier", state="supplier", nav="Add a second supplier", say="I need a second supplier", do="We run the same tests on both parts and compare the results.",
-         who="For OEM supply chain and quality teams.", topic="compare", button="Compare two parts"),
-    dict(file="ocp-specs", state="ocp", nav="Meet the OCP specs", say="I have to meet the new OCP specs", do="We turn the spec into a test plan for your part.",
-         who="For design engineers with a new product.", topic="plan", button="Get a test plan"),
-    dict(file="check-joints", state="joints", nav="Check my joints", say="I need to know my joints will hold", do="We pull, fatigue and section your welds, brazes and crimps.",
-         who="For weld and braze shops, and cold plate and manifold makers.", topic="quote", button="Get a quote"),
-    dict(file="find-failure", state="failure", nav="Find out why it failed", say="My part leaked or broke", do="We find where it failed and what to test next.",
-         who="For quality engineers with a leak or a break.", topic="talk", button="Talk to an engineer"),
-]
-TOPICS = [
-    ("talk", "Talk to an engineer", "Book 30 minutes with one of our engineers."),
-    ("quote", "Get a quote", "For testing your parts or joints."),
-    ("drawing", "Send a drawing or part", "We’ll tell you what to test."),
-    ("compare", "Compare two parts", "The same tests on both."),
-    ("plan", "Get a test plan", "Built from the OCP spec."),
-    ("print", "Print a prototype", "We’ll 3D print it, then test it."),
-]
-
-
-def stage(state, extra=""):
-    return f'''<div class="stage fig" data-stage="plate" data-state="{state}" data-label="3D model of a cold plate. Drag or use the arrow keys to turn it.">{figs.hero()}{extra}</div>'''
-
-
-def testlist(keys):
-    out = []
-    for sec, n in keys:
-        c, d = T[(sec, n)]
-        out.append(f'<li style="--c:var(--{c["c"]})"><a href="parts.html#{sec}"><strong>{e(n)}</strong> <span>{e(d)}</span> <small>{e(c["name"])}</small></a></li>')
-    return '<ul class="found">' + "".join(out) + "</ul>"
-
-
-def picker(mode):
-    """Choose a part, see what its OCP document asks for."""
-    groups = "".join(f'<optgroup label="{e(c["name"])}">' + "".join(f'<option value="{c["id"]}/{i}"{" selected" if (c["id"], i) == (QD, 0) else ""}>{e(d["part"])}</option>' for i, d in enumerate(SPECS["docs"][c["id"]])) + "</optgroup>" for c in CH)
-    d0 = SPECS["docs"][QD][0]
-    rows = "".join(f"<li>{e(p)}</li>" if re.search(r"\d", p) else f'<li class="note">{e(p)}</li>' for p in d0["points"])
-    title = "Your report answers these" if mode == "report" else "Your test plan starts here"
-    return f'''        <div class="picker {mode}" style="--c:var(--plum)">
-          <p class="field"><label for="pick">Your part</label><select id="pick">{groups}</select></p>
-          <div class="sheet" aria-live="polite">
-            <h3>{title}</h3>
-            <p class="sheet-doc"><a class="lnk" href="{e(d0["url"])}" target="_blank" rel="noopener">{e(d0["doc"])}</a></p>
-            <ol class="asks">{rows}</ol>
-            <p class="where">Where to look: <span>{e(d0["where"])}</span></p>
-          </div>
-        </div>'''
-
-
-def jointlab():
-    """Three small rigs, one slider each. Drawings only, no test data."""
-    tube = lambda x, w: f'<rect class="ln fillw" x="{x}" y="66" width="{w}" height="58" rx="3"/><path class="ln thin" d="M{x} 78H{x + w}M{x} 112H{x + w}"/>'
-    pull = figs.svg(320, 190, "Two tubes joined by a braze, being pulled apart.",
-        f'<g class="pl">{tube(16, 134)}<path class="ln" d="M16 95H2M9 88L2 95L9 102"/></g><g class="pr">{tube(170, 134)}<path class="ln" d="M304 95H318M311 88L318 95L311 102"/></g>'
-        '<rect class="braze" x="150" y="58" width="20" height="74" rx="5"/><g class="crackp"><path class="ln" d="M160 52L155 70L165 84L156 100L164 118L158 138"/></g>')
-    fat = figs.svg(320, 190, "A welded bracket bending up and down while a crack grows.",
-        '<path class="ln" d="M40 30V160M40 44L28 54M40 64L28 74M40 84L28 94M40 104L28 114M40 124L28 134M40 144L28 154"/>'
-        '<g class="arm"><rect class="ln fillw" x="40" y="80" width="236" height="26" rx="3"/><path class="ln" d="M262 62V44M255 51L262 44L269 51M262 124V142M255 135L262 142L269 135"/>'
-        '<path class="crackf" pathLength="1" d="M66 80L70 87L64 93L71 99L66 106"/></g><path class="braze" d="M40 66L58 80H40ZM40 120L58 106H40Z"/>')
-    dots = "".join(f'<ellipse class="void" cx="{x}" cy="{y}" rx="{r}" ry="{r*.6:.1f}"/>' for x, y, r in ((96, 95, 5), (131, 93, 9), (178, 96, 4), (214, 94, 12), (256, 95, 6)))
-    sec = figs.svg(320, 190, "A brazed joint cut open. Gaps show inside the braze.",
-        '<rect class="ln fillw" x="20" y="40" width="280" height="110" rx="6"/><path class="ln thin" d="M20 84H300M20 106H300"/>'
-        '<g class="inside"><rect class="cutm" x="20" y="40" width="280" height="44"/><rect class="cutm" x="20" y="106" width="280" height="44"/><rect class="braze" x="20" y="84" width="280" height="22"/>' + dots + '</g>'
-        '<g class="blade"><path class="ln" d="M0 24V166"/><circle class="ln fillw" cx="0" cy="24" r="9"/></g>')
-    card = lambda k, h, s, lab, say: f'''          <figure class="rig" data-rig="{k}" style="--v:0"><h3>{h}</h3>{s}<label for="rig-{k}">{lab}</label><input type="range" id="rig-{k}" min="0" max="100" value="0"><p class="hint" aria-live="polite">{say}</p></figure>'''
-    return f'''        <div class="rigs">
-{card("pull", "Pull", pull, "Pull harder", "How much force before it lets go?")}
-{card("fatigue", "Fatigue", fat, "More cycles", "How many cycles before a crack starts?")}
-{card("section", "Section", sec, "Slice it open", "What does the joint look like inside?")}
-        </div>
-        <p class="hint">Drawings to show the idea, not test results.</p>'''
-
-
-SIGNS = [
-    ("leaked", "It leaked", [(CP, "Leak"), (CP, "Pressure hold"), (CP, "Braze quality"), (QD, "Helium leak"), (QD, "Drips"), (QD, "Seal washout"), (CD, "Helium leak"), (CD, "Pressure hold")]),
-    ("broke", "It broke", [(CP, "Burst"), (CP, "Fitting pull"), (CP, "Shock and vibration"), (CD, "Hose pull"), (CD, "Weld quality"), (CD, "Water hammer"), (CD, "Stud strength"), (RK, "Full load")]),
-    ("hot", "It ran hot", [(CP, "Cooling and flow"), (CP, "Cleanliness"), (QD, "Flow"), (PW, "Heat rise"), (PW, "Resistance"), (PW, "Crimp quality")]),
-    ("wore", "It wore out or corroded", [(CP, "Corrosion"), (QD, "Connection cycles"), (CD, "Pressure cycling"), (PW, "Contact wear"), (PW, "Corrosion"), (RK, "Ground path")]),
-]
-
-
-def failure():
-    btn = "".join(f'<button type="button" data-sign="{k}" aria-pressed="{"true" if i == 0 else "false"}">{e(n)}</button>' for i, (k, n, _) in enumerate(SIGNS))
-    lists = "".join(f'<div data-for="{k}"><h3 class="sr">{e(n)}</h3>{testlist(t)}</div>' for k, n, t in SIGNS)
-    return f'''        <div class="signs" role="group" aria-label="What happened">{btn}</div>
-        <div class="signlists">{lists}</div>'''
-
-
-def race():
-    rows = [("Leak", 100, 100), ("Pressure hold", 100, 100), ("Pressure cycling", 100, 72), ("Fitting pull", 88, 94), ("Burst", 82, 61)]
-    li = "".join(f'<li><p>{e(n)}</p><div class="lane a" style="--v:{a/100}"><i></i></div><div class="lane b" style="--v:{b/100}"><i></i></div></li>' for n, a, b in rows)
-    return f'''        <div class="race fig">
-          <p class="race-key" aria-hidden="true"><span class="a">Part A, your supplier now</span><span class="b">Part B, the new one</span></p>
-          <p class="sr">Example chart. Five tests run on two parts. They match on leak and pressure hold, and differ on pressure cycling, fitting pull and burst.</p>
-          <ol>{li}</ol>
-          <p class="hint">An example with made-up numbers, to show how two parts line up.</p>
-          <button class="again" type="button" hidden>Run again</button>
-        </div>'''
-
-
-BODY = {
-    "get-approved": ("What goes in the report", "Pick your part to see what its OCP document asks for. Each line becomes a result you can hand to your customer.",
-                     lambda: picker("report"), None),
-    "second-supplier": ("Same tests, side by side", "Both parts go through the same tests in the same order, so any difference comes from the part.",
-                        race, ("Tests that tell two parts apart", [(CP, "Burst"), (CP, "Cooling and flow"), (CP, "Braze quality"), (QD, "Connection force"), (QD, "Connection cycles"), (PW, "Resistance"), (PW, "Heat rise"), (RK, "Latch strength")])),
-    "ocp-specs": ("What the spec asks for", "Pick your part. We start from these lines and build the plan around your design.",
-                  lambda: picker("plan"), None),
-    "check-joints": ("Three ways to test a joint", "Move the sliders to see what each one tells you.",
-                     jointlab, ("Joint tests we run", [(CP, "Braze quality"), (CP, "Fitting pull"), (CD, "Hose pull"), (CD, "Weld look"), (CD, "Weld quality"), (CD, "Stud strength"), (PW, "Crimp quality"), (RK, "Weld quality")])),
-    "find-failure": ("What did it do?", "Pick what you saw. These are the tests that go looking for the cause.", failure, None),
-}
-
-# ------------------------------------------------------------------ page shell
 DESC = "ASTRO is a test lab in Los Angeles for space and now AI hardware. We 3D print prototypes, test parts and validate new technologies."
 HEAD_JS = "(d=>{d.className=matchMedia('(prefers-reduced-motion: reduce)').matches?'js':'js motion';try{if(localStorage.theme==='light')d.dataset.theme='light'}catch{}})(document.documentElement)"
 MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.8 8.8 0 0 1 9.4 3.5a8.8 8.8 0 1 0 11.1 11.1z"/></svg>'
+nav = "".join(f'<a href="#{c["id"]}" style="--c:var(--{c["c"]})">{e(c["nav"])}</a>' for c in CH) + '<a href="#all-specs">All specs</a>'
+opts = "".join(f"<option>{e(c['part'])}</option>" for c in CH) + "<option>Something else</option>"
 
-
-def header(cur):
-    here = lambda p: ' aria-current="page"' if p == cur else ""
-    probs = "".join(f'<a href="{p["file"]}.html"{here(p["file"])}>{e(p["nav"])}</a>' for p in PROBLEMS)
-    main = f'<a href="parts.html"{here("parts")}>Parts</a><a href="why-astro.html"{here("why-astro")}>Why ASTRO</a>'
-    on = ' data-on' if cur in [p["file"] for p in PROBLEMS] else ""
-    return f'''  <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap">
-      <a class="logo" href="{MAIN}" aria-label="ASTRO main site"><img src="img/astro-wordmark-black.svg" alt="ASTRO" width="560" height="132"></a>
-      <a class="here" href="index.html"{here("index")}>Chill.</a>
-      <nav class="nav" aria-label="Main"><details class="drop"{on}><summary>Start with a problem</summary><div>{probs}</div></details>{main}</nav>
-      <details class="menu"><summary>Menu</summary><nav aria-label="Main, menu"><a href="index.html"{here("index")}>Home</a>{main}<b>Start with a problem</b>{probs}</nav></details>
-      <button class="theme" type="button" role="switch" aria-checked="true" aria-label="Dark mode" title="Dark mode" hidden>{MOON}<i></i></button>
-      <a class="btn btn-s" href="#contact">Contact</a>
-    </div>
-  </header>'''
-
-
-def contact(topic="talk", part=""):
-    opts = "".join(f'<option{" selected" if c["part"] == part else ""}>{e(c["part"])}</option>' for c in CH) + "<option>Something else</option>"
-    radios = "\n".join(f'                <label class="opt"><input type="radio" name="topic" value="{k}"{" checked" if k == topic else ""}><span><strong>{n}</strong> {d}</span></label>' for k, n, d in TOPICS)
-    return f'''
-    <section class="sec contact" id="contact" style="--c:var(--ink);--from:var(--steel)" aria-labelledby="contact-h">
-      <div class="wrap line">
-        <h2 id="contact-h">Front of the line.</h2>
-        <p class="big">Good parts get stuck waiting on testing. Let’s get yours moving.</p>
-        <div class="branch steps">
-          <svg class="elbow" viewBox="0 0 55 55" aria-hidden="true">{arcs("branch")}</svg>
-          <ol class="prods" aria-label="What happens next"><li>Drawing</li><li>Test plan</li><li>Testing</li><li class="end">Ready</li></ol>
-        </div>
-        <div class="desk">
-          <form id="form" action="mailto:{MAIL}" method="post" enctype="text/plain" novalidate>
-            <fieldset>
-              <legend>How can we help?</legend>
-              <div class="opts">
-{radios}
-              </div>
-            </fieldset>
-            <div class="two">
-              <p class="field"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" required aria-describedby="name-e"><span class="err" id="name-e"></span></p>
-              <p class="field"><label for="email">Work email</label><input id="email" name="email" type="email" inputmode="email" autocomplete="email" required aria-describedby="email-e"><span class="err" id="email-e"></span></p>
-            </div>
-            <p class="field"><label for="part">Part <span>(optional)</span></label><select id="part" name="part"><option value="">Choose one</option>{opts}</select></p>
-            <p class="field"><label for="msg" id="msg-l">What do you need tested?</label><textarea id="msg" name="message" rows="5" maxlength="1200" required aria-describedby="msg-e msg-n"></textarea><span class="err" id="msg-e"></span></p>
-            <p class="hint" id="msg-n">Please describe drawings here rather than attaching them. We’ll reply with how to send the file.</p>
-            <p class="acts"><button class="btn" type="submit">Open in my email app</button> <button class="btn btn-o" type="button" id="copy-msg" hidden>Copy message</button></p>
-            <p class="status" role="status" id="status"></p>
-          </form>
-          <aside>
-            <h3>Prefer email?</h3>
-            <p><a class="mail" href="mailto:{MAIL}?subject=Book%2030%20minutes%20with%20ASTRO">{MAIL}</a></p>
-            <p><button class="btn btn-o btn-s" type="button" id="copy-mail" hidden>Copy address</button></p>
-            <p class="now">Now booking 2027 programs.</p>
-          </aside>
-        </div>
-      </div>
-    </section>'''
-
-
-def shell(file, title, desc, body, bar="Talk to an engineer", extra=""):
-    url = BASE + ("" if file == "index" else file + ".html")
-    page = f'''<!DOCTYPE html>
+page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{title}</title>
-  <meta name="description" content="{desc}">
+  <title>ASTRO Data Center Cooling Catalog 2027</title>
+  <meta name="description" content="{DESC}">
   <!-- Hidden from search engines until ASTRO approves the site. Remove this line in tools/build.py to make it searchable. -->
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0F232C">
-  <link rel="canonical" href="{url}">
+  <link rel="canonical" href="{BASE}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{title}">
-  <meta property="og:description" content="{desc}">
-  <meta property="og:url" content="{url}">
+  <meta property="og:title" content="Chill. ASTRO Data Center Cooling Catalog 2027">
+  <meta property="og:description" content="{DESC}">
+  <meta property="og:url" content="{BASE}">
   <meta property="og:image" content="{BASE}img/share.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -605,51 +442,52 @@ def shell(file, title, desc, body, bar="Talk to an engineer", extra=""):
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/site.css">
-  <script>{HEAD_JS}</script>{extra}
+  <script>{HEAD_JS}</script>
   <script src="js/site.js" defer></script>
 </head>
-<body class="p-{file}">
-{header(file)}
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="{MAIN}" aria-label="ASTRO main site"><img src="img/astro-wordmark-black.svg" alt="ASTRO" width="560" height="132"></a>
+      <nav class="nav" aria-label="Chapters">{nav}</nav>
+      <details class="menu"><summary>Find a part</summary><nav aria-label="Chapters, menu">{nav}<a href="#space">Tested for space</a></nav></details>
+      <button class="theme" type="button" role="switch" aria-checked="true" aria-label="Dark mode" title="Dark mode" hidden>{MOON}<i></i></button>
+      <a class="btn btn-s" href="#contact">Contact</a>
+    </div>
+  </header>
 
   <main id="main">
-{body}
-  </main>
-
-  <footer class="foot">
-    <div class="wrap">
-      <a href="{MAIN}" aria-label="ASTRO main site"><img src="img/astro-mark-black.svg" alt="ASTRO" width="339" height="348" loading="lazy"></a>
-      <p>ISO/IEC 17025 accredited. AS9100 and ISO 9001 certified.</p>
-      <p><a class="lnk" href="mailto:{MAIL}">{MAIL}</a><br><a class="lnk" href="{MAIN}">www.astrotestlab.com</a></p>
-    </div>
-  </footer>
-  <nav class="callbar" aria-label="Contact"><a class="btn" href="#contact">{bar}</a></nav>
-</body>
-</html>
-'''
-    (ROOT / f"{file}.html").write_text(page, encoding="utf-8", newline="\n")
-    return page
-
-
-# ------------------------------------------------------------------ home
-rows = "\n".join(f'''              <li><a href="{p["file"]}.html" data-state="{p["state"]}"><strong>{p["say"]}</strong> <span>{p["do"]}</span></a></li>''' for p in PROBLEMS)
-words = "\n".join(f'''          <li style="--c:var(--{c["c"]})"><a href="parts.html#{c["id"]}"><span class="word" data-word="{c["word"][:-1].lower()}">{letters(c["word"])}</span> <span class="topic">{e(c["name"])}</span></a></li>''' for c in CH)
-home = f'''    <section class="open" id="top" aria-labelledby="open-h">
+    <section class="hero" id="top">
       <div class="wrap">
-        <div class="open-text">
-          <h1 id="open-h">Chill.</h1>
-          <p class="big">{DESC}</p>
-          <h2>What’s the problem?</h2>
-          <ul class="problems">
-{rows}
-          </ul>
+        <div class="hero-text">
+          <h1>Chill.</h1>
+          <p class="big">ASTRO is a test lab in Los Angeles for space and now AI hardware. We 3D print prototypes, test parts and validate new technologies.</p>
+          <p class="acts"><a class="btn" href="#contact" data-topic="talk">Book 30 minutes to talk</a> <a class="lnk" href="#parts">Find your part</a></p>
+          <p class="certs">ISO/IEC 17025 accredited. AS9100 and ISO 9001 certified.</p>
         </div>
-        <div class="open-stage">{stage("approval")}
-          <p class="hint">Drag to turn it.</p></div>
+        <figure class="fig hero-fig" data-auto>
+{figs.hero()}
+        </figure>
       </div>
     </section>
 
-    <section class="sec why" id="why" style="--c:var(--steel);--from:var(--hot)" aria-labelledby="why-h">
-      <div class="wrap line start">
+    <section class="map" id="parts" aria-labelledby="parts-h">
+      <div class="wrap">
+        <div class="map-head">
+          <h2 id="parts-h">From the chip to the rack.</h2>
+          <p class="big">Tested to Open Compute Project (OCP) specs.</p>
+          <p class="terms">OCP is an industry group that shares open designs and test requirements for data center hardware.</p>
+        </div>
+        <ol class="rows fig">
+{linemap()}
+        </ol>
+        <p class="other">Don’t see your part? If it holds pressure, moves heat or carries load, <a class="lnk" href="#contact" data-part="Something else">ask us</a>.</p>
+      </div>
+    </section>
+
+    <section class="sec why" id="why" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="why-h">
+      <div class="wrap line">
         <h2 id="why-h">Skip the line.</h2>
         <p class="big">Be the part that’s ready.</p>
         <div class="orders">
@@ -674,39 +512,6 @@ home = f'''    <section class="open" id="top" aria-labelledby="open-h">
         </ul>
       </div>
     </section>
-
-    <section class="sec five" id="five" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="five-h">
-      <div class="wrap line">
-        <h2 id="five-h">From the chip to the rack.</h2>
-        <p class="big">Tested to Open Compute Project (OCP) specs.</p>
-        <ul class="words">
-{words}
-        </ul>
-        <p class="ask"><span>Rockets and AI racks ask the same things of a part.</span> <a class="btn btn-o" href="why-astro.html">Why ASTRO</a></p>
-      </div>
-    </section>
-{contact()}'''
-# old links to sections that moved to the Parts page keep working
-moved = "|".join([c["id"] for c in CH] + [h for s in STOPS for _, h in s] + ["all-specs", "parts", "temperature", "pressure"])
-hop = f"\n  <script>if(/^#({moved})$/.test(location.hash))location.replace('parts.html'+location.hash);if(location.hash==='#space')location.replace('why-astro.html')</script>"
-pages = {"index": shell("index", "Chill. ASTRO Data Center Cooling 2027", DESC, home, extra=hop)}
-
-# ------------------------------------------------------------------ parts
-sub = "".join(f'<a href="#{c["id"]}" style="--c:var(--{c["c"]})">{e(c["nav"])}</a>' for c in CH) + '<a href="#all-specs">All specs</a>'
-parts = f'''    <nav class="sub" aria-label="Parts"><div class="wrap">{sub}</div></nav>
-    <section class="map" id="parts" aria-labelledby="parts-h">
-      <div class="wrap">
-        <div class="map-head">
-          <h1 id="parts-h">From the chip to the rack.</h1>
-          <p class="big">Tested to Open Compute Project (OCP) specs.</p>
-          <p class="terms">OCP is an industry group that shares open designs and test requirements for data center hardware.</p>
-        </div>
-        <ol class="rows fig">
-{linemap().replace("<h3>", "<h2>").replace("</h3>", "</h2>")}
-        </ol>
-        <p class="other">Don’t see your part? If it holds pressure, moves heat or carries load, <a class="lnk" href="#contact" data-part="Something else">ask us</a>.</p>
-      </div>
-    </section>
 {"".join(chapter(i, c) for i, c in enumerate(CH))}
 
     <section class="sec specs" id="all-specs" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="specs-h">
@@ -727,73 +532,64 @@ parts = f'''    <nav class="sub" aria-label="Parts"><div class="wrap">{sub}</div
         </table>
       </div>
     </section>
-{contact()}'''
-pages["parts"] = shell("parts", "Parts we test | ASTRO Data Center Cooling", "Cold plates, quick disconnects, coolant distribution, power and racks, tested to Open Compute Project specs.", parts)
 
-# ------------------------------------------------------------------ why ASTRO
-why = f'''    <section class="sec space" id="space" style="--c:var(--steel);--from:var(--hot)" aria-labelledby="space-h">
-      <div class="wrap line start">
-        <h1 id="space-h">Tested for space.</h1>
+    <section class="sec space" id="space" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="space-h">
+      <div class="wrap line">
+        <h2 id="space-h">Tested for space.</h2>
         <p class="big">Rockets and AI racks ask the same things of a part.</p>
 {space()}
       </div>
     </section>
-    <section class="sec about" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="about-h">
+
+    <section class="sec contact" id="contact" style="--c:var(--ink);--from:var(--steel)" aria-labelledby="contact-h">
       <div class="wrap line">
-        <h2 id="about-h">One lab for both.</h2>
-        <p class="big">{DESC}</p>
-        <ul class="creds"><li><strong>ISO/IEC 17025</strong> accredited</li><li><strong>AS9100</strong> certified</li><li><strong>ISO 9001</strong> certified</li></ul>
-        <p class="ask"><span>See the rest of what we do.</span> <a class="btn btn-o" href="{MAIN}">ASTRO main site</a></p>
-      </div>
-    </section>
-{contact()}'''
-pages["why-astro"] = shell("why-astro", "Why ASTRO | ASTRO Data Center Cooling", "Rockets and AI racks ask the same things of a part. See which space parts face the same tests as yours.", why)
-
-# ------------------------------------------------------------------ one page per problem
-for k, p in enumerate(PROBLEMS):
-    h, lead, tool, tests = BODY[p["file"]]
-    more = ""
-    if tests:
-        more += f'''
-        <h2 class="mid">{e(tests[0])}</h2>
-        {testlist(tests[1])}'''
-    if p["file"] == "ocp-specs":
-        more += "\n" + reader(CH)
-    others = "".join(f'<li><a href="{q["file"]}.html"><strong>{q["say"]}</strong></a></li>' for q in PROBLEMS if q is not p)
-    body = f'''    <section class="open prob" id="top" aria-labelledby="open-h">
-      <div class="wrap">
-        <div class="open-text">
-          <h1 id="open-h">{p["say"]}.</h1>
-          <p class="big">{p["do"]}</p>
-          <p class="who">{p["who"]}</p>
-          <p class="acts"><a class="btn" href="#contact" data-topic="{p["topic"]}">{p["button"]}</a></p>
+        <h2 id="contact-h">Front of the line.</h2>
+        <p class="big">Good parts get stuck waiting on testing. Let’s get yours moving.</p>
+        <div class="branch steps">
+          <svg class="elbow" viewBox="0 0 55 55" aria-hidden="true">{arcs("branch")}</svg>
+          <ol class="prods" aria-label="What happens next"><li>Drawing</li><li>Test plan</li><li>Testing</li><li class="end">Ready</li></ol>
         </div>
-        <div class="open-stage">{stage(p["state"])}
-          <p class="hint">Drag to turn it.</p></div>
+        <div class="desk">
+          <form id="form" action="mailto:sales@astrotestlab.com" method="post" enctype="text/plain" novalidate>
+            <fieldset>
+              <legend>How can we help?</legend>
+              <label class="opt"><input type="radio" name="topic" value="talk" checked><span><strong>Book 30 minutes to talk</strong> With one of our engineers.</span></label>
+              <label class="opt"><input type="radio" name="topic" value="drawing"><span><strong>Send a drawing or part</strong> We’ll tell you what to test.</span></label>
+              <label class="opt"><input type="radio" name="topic" value="print"><span><strong>Print a prototype</strong> We’ll 3D print it, then test it.</span></label>
+            </fieldset>
+            <div class="two">
+              <p class="field"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" required aria-describedby="name-e"><span class="err" id="name-e"></span></p>
+              <p class="field"><label for="email">Work email</label><input id="email" name="email" type="email" inputmode="email" autocomplete="email" required aria-describedby="email-e"><span class="err" id="email-e"></span></p>
+            </div>
+            <p class="field"><label for="part">Part <span>(optional)</span></label><select id="part" name="part"><option value="">Choose one</option>{opts}</select></p>
+            <p class="field"><label for="msg" id="msg-l">What would you like to cover, and when are you free?</label><textarea id="msg" name="message" rows="5" maxlength="1200" required aria-describedby="msg-e msg-n"></textarea><span class="err" id="msg-e"></span></p>
+            <p class="hint" id="msg-n">Please describe drawings here rather than attaching them. We’ll reply with how to send the file.</p>
+            <p class="acts"><button class="btn" type="submit">Open in my email app</button> <button class="btn btn-o" type="button" id="copy-msg" hidden>Copy message</button></p>
+            <p class="status" role="status" id="status"></p>
+          </form>
+          <aside>
+            <h3>Prefer email?</h3>
+            <p><a class="mail" href="mailto:sales@astrotestlab.com?subject=Book%2030%20minutes%20with%20ASTRO">sales@astrotestlab.com</a></p>
+            <p><button class="btn btn-o btn-s" type="button" id="copy-mail" hidden>Copy address</button></p>
+            <p class="now">Now booking 2027 programs.</p>
+          </aside>
+        </div>
       </div>
     </section>
-    <section class="sec work" style="--c:var(--steel);--from:var(--hot)" aria-labelledby="work-h">
-      <div class="wrap line start">
-        <h2 id="work-h">{h}</h2>
-        <p class="big">{lead}</p>
-{tool()}{more}
-        <p class="ask"><span>{p["do"]}</span> <a class="btn" href="#contact" data-topic="{p["topic"]}">{p["button"]}</a></p>
-        <h2 class="mid">Got a different problem?</h2>
-        <ul class="problems small">{others}</ul>
-      </div>
-    </section>
-{contact(p["topic"])}'''
-    data = ""
-    if p["file"] in ("get-approved", "ocp-specs"):
-        d = {c["id"]: dict(c=c["c"], docs=[{k: x[k] for k in ("doc", "url", "where", "points")} for x in SPECS["docs"][c["id"]]]) for c in CH}
-        data = '\n  <script type="application/json" id="spec-data">' + json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/") + "</script>"
-    pages[p["file"]] = shell(p["file"], f'{p["nav"]} | ASTRO Data Center Cooling', f'{p["say"]}. {p["do"]}', body, bar=p["button"], extra=data)
+  </main>
 
-# ------------------------------------------------------------------ checks
-ids = {k: re.findall(r' id="([^"]+)"', v) for k, v in pages.items()}
-for k, v in pages.items():
-    dup = {x for x in ids[k] if ids[k].count(x) > 1}
-    bad = [h for h in set(re.findall(r'href="([^"]+)"', v)) if not re.match(r"https?:|mailto:|css/|img/|fonts/|js/", h)
-           and not (h.split("#")[0] == "" and h[1:] in ids[k]) and not (h.split("#")[0].endswith(".html") and h.split("#")[0][:-5] in pages and (("#" not in h) or h.split("#")[1] in ids[h.split("#")[0][:-5]]))
-           and not (h.startswith("specs/") and (ROOT / h).exists())]
-    print(f"{k}.html {len(v.encode()) // 1024} KB", ("duplicate ids " + str(dup)) if dup else "", ("broken links " + str(bad)) if bad else "")
+  <footer class="foot">
+    <div class="wrap">
+      <a href="{MAIN}" aria-label="ASTRO main site"><img src="img/astro-mark-black.svg" alt="ASTRO" width="339" height="348" loading="lazy"></a>
+      <p>ISO/IEC 17025 accredited. AS9100 and ISO 9001 certified.</p>
+      <p><a class="lnk" href="mailto:{MAIL}">{MAIL}</a><br><a class="lnk" href="{MAIN}">www.astrotestlab.com</a></p>
+    </div>
+  </footer>
+  <nav class="callbar" aria-label="Contact"><a class="btn" href="#contact">Talk to an engineer</a></nav>
+</body>
+</html>
+'''
+(ROOT / "index.html").write_text(page, encoding="utf-8", newline="\n")
+ids = re.findall(r' id="([^"]+)"', page)
+print("index.html", len(page.encode()) // 1024, "KB, duplicate ids:", {x for x in ids if ids.count(x) > 1} or "none",
+      "| broken links:", [h for h in set(re.findall(r'href="#([^"]+)"', page)) if h not in ids] or "none")

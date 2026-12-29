@@ -1,10 +1,10 @@
 {
  "pages": {
-  "cold-plates": 3,
-  "quick-disconnects": 3,
-  "coolant-distribution": 4,
-  "power": 5,
-  "racks": 3
+  "cold-plates": 2,
+  "quick-disconnects": 2,
+  "coolant-distribution": 3,
+  "power": 4,
+  "racks": 2
  },
  "docs": {
   "cold-plates": [

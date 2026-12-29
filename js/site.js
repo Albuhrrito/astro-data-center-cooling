@@ -32,7 +32,7 @@
   paint();
 
   /* ---------- menus ---------- */
-  for (const menu of $$('.menu, .drop')) {
+  for (const menu of $$('.menu')) {
     menu.addEventListener('click', (e) => { if (e.target.closest('a')) menu.open = false; });
     menu.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && menu.open) { menu.open = false; $('summary', menu).focus(); }
@@ -54,7 +54,7 @@
       if (!again) continue;
       again.hidden = false;
       const endless = $('.pulse', fig);
-      if (!endless) again.textContent = fig.classList.contains('race') ? 'Run again' : 'Play again';
+      if (!endless) again.textContent = 'Play again';
       again.addEventListener('click', () => {
         if (endless) {
           const stop = !fig.classList.contains('hold');
@@ -77,7 +77,6 @@
       for (const { isIntersecting, target } of entries) if (isIntersecting) { go(target); words.unobserve(target); }
     }, { threshold: 0.8 });
     $$('.word').forEach((w) => words.observe(w));
-    $$('.words a').forEach((a) => a.addEventListener('pointerenter', () => go($('.word', a))));
 
     // the coolant line fills as you scroll
     const lines = $$('.line');
@@ -99,48 +98,32 @@
     fill();
   }
 
-  /* ---------- 3D: fetched only when a stage comes near ---------- */
-  const stages = new Map();
-  const states = $$('.problems a[data-state]');
-  const load = (el) => stages.get(el) || stages.set(el, import('./stage.js').then((m) => {
-    const s = m.mount(el);
-    if (el.dataset.stage === 'plate') s.set(el.dataset.state);
-    return s;
-  }).catch(() => null)).get(el); // no WebGL: the drawing stays
+  /* ---------- 3D models: fetched only when one comes near ---------- */
   const near = new IntersectionObserver((entries) => {
-    for (const { isIntersecting, target } of entries) if (isIntersecting) { near.unobserve(target); load(target); }
-  }, { rootMargin: '300px' });
-  $$('.stage').forEach((el) => near.observe(el));
-
-  // home: each problem changes what the part is doing
-  if (states.length) {
-    const el = $('.open-stage .stage');
-    const pick = (a) => {
-      if (a.classList.contains('on')) return;
-      states.forEach((s) => s.classList.toggle('on', s === a));
-      el.dataset.state = a.dataset.state;
-      stages.get(el)?.then((s) => s?.set(a.dataset.state));
-    };
-    pick(states[0]);
-    states.forEach((a) => { a.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && pick(a)); a.addEventListener('focus', () => pick(a)); });
-    if (matchMedia('(hover: none)').matches) { // touch: whichever problem is mid-screen
-      const mid = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) pick(e.target); }, { rootMargin: '-62% 0px -34% 0px' });
-      states.forEach((a) => mid.observe(a));
+    for (const { isIntersecting, target: box } of entries) {
+      if (!isIntersecting) continue;
+      near.unobserve(box);
+      const el = $('.stage', box), range = $('input', box), xray = $('.xray', box), hold = $('.hold', box);
+      import('./stage.js').then((m) => m.mount(el, range.value / 100)).then((s) => {
+        range.addEventListener('input', () => s.set(range.value / 100));
+        s.set(range.value / 100);
+        xray.addEventListener('click', () => {
+          const on = xray.getAttribute('aria-pressed') !== 'true';
+          xray.setAttribute('aria-pressed', on);
+          s.xray(on);
+        });
+        let held = s.held;
+        const say = () => { hold.textContent = held ? 'Play' : 'Pause'; };
+        hold.addEventListener('click', () => { held = !held; s.hold(held); say(); });
+        say();
+      }).catch((e) => {
+        console.warn('3D model not shown:', e.message);
+        el.classList.add('off');
+        $('.model-ctl', box).hidden = true;
+      });
     }
-  }
-
-  // quick disconnect controls
-  const join = $('#join');
-  if (join) {
-    const el = $('.stage[data-stage="coupling"]');
-    const inside = $('#inside');
-    join.addEventListener('input', () => load(el).then((s) => s?.join(join.value / 100)));
-    inside.addEventListener('click', () => {
-      const on = inside.getAttribute('aria-pressed') !== 'true';
-      inside.setAttribute('aria-pressed', on);
-      load(el).then((s) => s?.open(on));
-    });
-  }
+  }, { rootMargin: '500px' });
+  $$('.model').forEach((b) => near.observe(b));
 
   /* ---------- tests: point at one, see where it happens ---------- */
   for (const bench of $$('.bench')) {
@@ -160,16 +143,14 @@
     });
   }
 
-  /* ---------- parts page: mark the current chapter ---------- */
-  const links = $$('.sub a');
+  /* ---------- mark the current chapter ---------- */
+  const links = $$('.nav a');
   if (links.length) {
     const spy = new IntersectionObserver((entries) => {
       for (const { isIntersecting, target } of entries) {
         const a = links.find((l) => l.hash === '#' + target.id);
         if (isIntersecting) {
           a.setAttribute('aria-current', 'true');
-          const bar = a.parentElement;
-          bar.scrollTo({ left: a.offsetLeft - bar.clientWidth / 2 + a.clientWidth / 2, behavior: motion ? 'smooth' : 'auto' });
         } else a.removeAttribute('aria-current');
       }
     }, { rootMargin: '-45% 0px -54% 0px' });
@@ -233,75 +214,9 @@
     out.addEventListener('click', () => zoom(-1));
     inn.addEventListener('click', () => zoom(1));
     out.disabled = true;
-    const tabs = $$('.tabs button', reader);
-    tabs.forEach((b) => b.addEventListener('click', () => {
-      tabs.forEach((t) => t.setAttribute('aria-pressed', t === b));
-      reader.style.setProperty('--c', b.style.getPropertyValue('--c'));
-      show(b.dataset.doc, +b.dataset.pages, b.textContent);
-    }));
     new IntersectionObserver(([e], ob) => {
       if (e.isIntersecting) { ob.disconnect(); if (!doc) show(reader.dataset.doc, +reader.dataset.pages); }
     }, { rootMargin: '600px' }).observe(reader);
-  }
-
-  /* ---------- pick a part, see what its spec asks for ---------- */
-  const pickSpec = $('#pick');
-  if (pickSpec) {
-    const data = JSON.parse($('#spec-data').textContent);
-    const box = $('.picker');
-    const fillSheet = () => {
-      const [sec, i] = pickSpec.value.split('/');
-      const d = data[sec].docs[i], a = $('.sheet-doc a');
-      box.style.setProperty('--c', `var(--${data[sec].c})`);
-      a.textContent = d.doc; a.href = d.url;
-      $('.where span').textContent = d.where;
-      $('.asks').replaceChildren(...d.points.map((p, k) => {
-        const li = document.createElement('li');
-        li.textContent = p; if (!/\d/.test(p)) li.className = 'note'; li.style.setProperty('--k', k);
-        return li;
-      }));
-      $$('.reader .tabs button').find((b) => b.dataset.doc === sec && b.getAttribute('aria-pressed') !== 'true')?.click();
-      const part = $('#part');
-      part.selectedIndex = Object.keys(data).indexOf(sec) + 1;
-    };
-    pickSpec.addEventListener('change', fillSheet);
-  }
-
-  /* ---------- what did it do? ---------- */
-  const signs = $$('.signs button');
-  if (signs.length) {
-    const lists = $$('.signlists > div');
-    lists.forEach((l) => $$('li', l).forEach((li, k) => li.style.setProperty('--k', k)));
-    const pick = (k) => {
-      signs.forEach((b) => b.setAttribute('aria-pressed', b.dataset.sign === k));
-      lists.forEach((l) => l.classList.toggle('on', l.dataset.for === k));
-    };
-    signs.forEach((b) => b.addEventListener('click', () => pick(b.dataset.sign)));
-    pick(signs[0].dataset.sign);
-  }
-
-  /* ---------- three joint rigs ---------- */
-  const RIG = {
-    pull: (v, r) => {
-      const gone = v >= 82;
-      r.classList.toggle('gone', gone);
-      r.style.setProperty('--pull', gone ? 14 : v * 0.05);
-      return v < 5 ? 'How much force before it lets go?' : gone ? 'It let go. Now we know the limit, and where it broke.' : 'Holding.';
-    },
-    fatigue: (v, r) => {
-      r.style.setProperty('--bend', Math.sin(v * 0.75) * 3.4);
-      r.style.setProperty('--crack', Math.max(0, (v - 45) / 55));
-      return v < 5 ? 'How many cycles before a crack starts?' : v < 45 ? 'Bending, no crack yet.' : v < 95 ? 'A crack has started at the weld.' : 'Cracked through.';
-    },
-    section: (v) => (v < 5 ? 'What does the joint look like inside?' : v < 95 ? 'Cutting.' : 'The holes are gaps in the braze. Leaks can start there.'),
-  };
-  for (const rig of $$('.rig')) {
-    const input = $('input', rig), say = $('.hint', rig);
-    input.addEventListener('input', () => {
-      rig.style.setProperty('--v', input.value);
-      const s = RIG[rig.dataset.rig](+input.value, rig);
-      if (say.textContent !== s) say.textContent = s;
-    });
   }
 
   /* ---------- space diagram ---------- */
@@ -400,10 +315,7 @@
   const status = $('#status');
   const TOPIC = { // subject line, message prompt
     talk: ['Book 30 minutes to talk', 'What would you like to cover, and when are you free?'],
-    quote: ['Get a quote', 'What needs testing, and how many?'],
     drawing: ['Send a drawing or part', 'What is the part, and what does it need to survive?'],
-    compare: ['Compare two parts', 'What are the two parts, and what matters most?'],
-    plan: ['Get a test plan', 'What is the part, and which spec does it have to meet?'],
     print: ['Print a prototype', 'What should we print, and in what material?'],
   };
   const setTopic = () => { $('#msg-l').textContent = TOPIC[f.topic.value][1]; };

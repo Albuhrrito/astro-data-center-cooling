@@ -1,6 +1,6 @@
 """Builds the five section PDFs in specs/ and the data the site uses.
 
-Run only when the spreadsheet or catalog changes. Needs: openpyxl, pymupdf, Pillow and Chrome.
+Run only when the spreadsheet changes. Needs: openpyxl, pymupdf, Pillow and Chrome.
   python tools/make_specs.py
 Sources are in reference/ (kept off GitHub). Only the columns that quote OCP are read.
 """
@@ -10,24 +10,23 @@ from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 XLSX = ROOT / "reference/OCP Data Center Hardware Specs.xlsx"
-CATALOG = ROOT / "reference/ASTRO Data Center Cooling.pdf"
 OUT = ROOT / "specs"
 LINES = "".join(f'<i style="left:{36 + k * 3.4:.1f}pt"></i>' for k in range(5))
 CHROME = os.environ.get("CHROME", r"C:\Program Files\Google\Chrome\Application\chrome.exe")
 e = html.escape
 
-# section id, title, colour, catalog spec sheet page, rows on the "Start here" tab, parts on the full list
+# section id, title, colour, rows on the "Start here" tab, parts on the full list
 SECTIONS = [
-    ("cold-plates", "Cold plates, manifolds and hoses", "#A33A12", 5,
+    ("cold-plates", "Cold plates, manifolds and hoses", "#A33A12",
      ["Cold plates", "Rack manifolds", "ORV3 blind-mate manifolds", "Hoses and manual couplings"], ["Cold plates", "Manifolds"]),
-    ("quick-disconnects", "Quick disconnects", "#A0359B", 7,
+    ("quick-disconnects", "Quick disconnects", "#A0359B",
      ["Quick disconnects", "Mini quick disconnects", "Large quick connectors", "Blind-mate couplings", "Blind-mate quick connectors"], ["Quick disconnects and couplings"]),
-    ("coolant-distribution", "Coolant distribution", "#1668C9", 9,
+    ("coolant-distribution", "Coolant distribution", "#1668C9",
      ["CDU joints and components", "CDUs, liquid to liquid", "Pumping units", "Rear door heat exchangers", "Immersion-cooled parts"],
      ["CDUs, pumps and heat exchangers", "Coolants", "Leak detection and handling", "Immersion cooling"]),
-    ("power", "Power", "#8A6700", 11, ["Rack power connectors", "Rack power cables"],
+    ("power", "Power", "#8A6700", ["Rack power connectors", "Rack power cables"],
      ["Connectors and power cables", "Power shelves", "Power supplies", "Battery backup", "Power monitoring", "Facility power conversion", "Power racks"]),
-    ("racks", "Racks and frames", "#3E4F58", 13,
+    ("racks", "Racks and frames", "#3E4F58",
      ["Rack frames, ORV3 base", "Rack frames, Meta ORV3", "Rack frames, Open Rack Wide", "NVIDIA MGX racks and trays"], ["Rack frames", "Chassis"]),
 ]
 
@@ -81,7 +80,7 @@ def points(asks):
 
 
 def pages(sec, start, full):
-    sid, title, colour, _, rows, parts = sec
+    sid, title, colour, rows, parts = sec
     pg = []
     docs = [start[r] for r in rows]
     for k in range(0, len(docs), 5):
@@ -121,7 +120,6 @@ def main():
     start, full = read()
     OUT.mkdir(exist_ok=True)
     font = (ROOT / "fonts/archivo-latin.woff2").as_uri()
-    cat = pymupdf.open(CATALOG)
     manifest = {}
     with tempfile.TemporaryDirectory() as tmp:
         jobs = []
@@ -132,10 +130,9 @@ def main():
                                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)))
         for sec, p, proc in jobs:
             proc.wait(60)
-            sid, title, _, page, _, _ = sec
-            d = pymupdf.open(); d.insert_pdf(cat, from_page=page - 1, to_page=page - 1)
-            with pymupdf.open(p) as made: d.insert_pdf(made)
-            d.set_metadata({"title": f"{title}: ASTRO spec sheet and OCP documents", "author": "ASTRO Test Lab"})
+            sid, title = sec[:2]
+            d = pymupdf.open(p)
+            d.set_metadata({"title": f"{title}: OCP documents", "author": "ASTRO Test Lab"})
             d.save(OUT / f"{sid}.pdf", garbage=4, deflate=True)
             info = []
             for old in OUT.glob(f"{sid}-*.webp"): old.unlink()
@@ -149,7 +146,7 @@ def main():
             (OUT / f"{sid}.json").write_text(json.dumps(info, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             manifest[sid] = len(info); d.close()
             print(sid, len(info), "pages", (OUT / f"{sid}.pdf").stat().st_size // 1024, "KB")
-    data = dict(pages=manifest, docs={sid: [dict(start[r], points=points(start[r]["asks"])) for r in rows] for sid, _, _, _, rows, _ in SECTIONS})
+    data = dict(pages=manifest, docs={sid: [dict(start[r], points=points(start[r]["asks"])) for r in rows] for sid, _, _, rows, _ in SECTIONS})
     (ROOT / "tools/specs.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

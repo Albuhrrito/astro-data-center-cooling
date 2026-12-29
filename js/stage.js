@@ -1,127 +1,101 @@
-/* The two 3D models: a cold plate that acts out each problem, and a quick disconnect to plug and unplug.
-   Loaded only when a stage is near the screen. Draws only while something moves. */
+/* The 3D stage every model shares: studio light, drag to turn, X-ray shells, flowing water, name tags.
+   The five models themselves are in models.js. Loaded only when a stage comes near the screen. */
 import * as THREE from './vendor/three.min.js';
+import { MODELS } from './models.js';
 
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const ease = (t) => t * t * (3 - 2 * t);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
 
-/* ---------- shared stage: renderer, light, drag to turn ---------- */
-function makeStage(el, { fov = 30, dist = 9, yaw = 0.6, pitch = 0.5, minPitch = -0.2, maxPitch = 1.35, wide = 1.12 }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.localClippingEnabled = true;
-  const canvas = renderer.domElement;
-  canvas.tabIndex = 0;
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', el.dataset.label);
-  el.prepend(canvas);
-
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 60);
-  const root = new THREE.Group();
-  scene.add(root);
-
-  // a small studio for the metal to reflect
-  const room = new THREE.Scene();
-  const panel = (w, h, x, y, z, c, i) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide }));
-    m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
-  };
-  room.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 12), new THREE.MeshBasicMaterial({ color: '#7f949d', side: THREE.BackSide })));
-  panel(11, 9, 0, 9, -3, '#ffffff', 3.4);
-  panel(2.5, 9, -9, 2, 4, '#dbeeff', 5);
-  panel(2, 8, 9, 1, -2, '#ffe0c8', 4);
-  panel(8, 1.2, 0, 1, 10, '#ffffff', 2.4);
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(room, 0.03).texture;
-  pm.dispose();
-  const key = new THREE.DirectionalLight('#ffffff', 1.6);
-  key.position.set(3, 6, 4);
-  scene.add(key, new THREE.HemisphereLight('#ffffff', '#5a4638', 0.9));
-
-  const s = { yaw, pitch, vy: 0, vp: 0, drag: null, dirty: true, spin: REDUCED ? 0 : 5, seen: false, last: 0 };
-  const ticks = [];
-  const place = () => {
-    const d = dist * s.fit;
-    camera.position.set(Math.sin(s.yaw) * Math.cos(s.pitch) * d, Math.sin(s.pitch) * d, Math.cos(s.yaw) * Math.cos(s.pitch) * d);
-    camera.lookAt(0, 0, 0);
-  };
-  const size = () => {
-    const w = el.clientWidth, h = el.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    s.fit = Math.max(1, wide / camera.aspect);
-    camera.updateProjectionMatrix();
-    s.dirty = true; wake();
-  };
-  s.fit = 1;
-
-  let raf = 0;
-  const frame = (now) => {
-    raf = 0;
-    const dt = Math.min(0.05, (now - s.last) / 1000 || 0.016);
-    s.last = now;
-    let busy = false;
-    if (!s.drag) {
-      if (Math.abs(s.vy) + Math.abs(s.vp) > 0.002) {
-        s.yaw += s.vy * dt; s.pitch += s.vp * dt; s.vy *= 0.94; s.vp *= 0.94; busy = true;
-      } else if (s.spin > 0) { // a short turn on arrival, then it rests
-        s.yaw += 0.35 * dt * Math.min(1, s.spin); s.spin -= dt; busy = true;
-      }
-    }
-    s.pitch = Math.max(minPitch, Math.min(maxPitch, s.pitch));
-    for (const t of ticks) busy = t(dt, now / 1000) || busy;
-    place();
-    renderer.render(scene, camera);
-    if (s.seen && (busy || s.drag)) wake();
-  };
-  function wake() { if (!raf && s.seen) raf = requestAnimationFrame(frame); }
-
-  canvas.addEventListener('pointerdown', (e) => {
-    s.drag = [e.clientX, e.clientY]; s.spin = 0; s.vy = s.vp = 0;
-    canvas.setPointerCapture(e.pointerId); el.classList.add('held'); wake();
+/* ---------- water ----------
+   One material for all coolant. Each vertex knows how long the water took to get there (aT), so the
+   pattern moves at the true speed of the flow: faster where the gap is narrow. aH is heat, 0 cool to 1 hot.
+   aC places the vertex across the stream. Behind a shut valve the water keeps slowly turning over. */
+function makeWater(o = {}) {
+  return new THREE.ShaderMaterial({
+    transparent: true, side: THREE.DoubleSide, depthWrite: true,
+    uniforms: {
+      uP: { value: 0 }, uE: { value: 0 }, uA: { value: o.alpha ?? 0.94 }, uK: { value: o.k ?? 1.5 },
+      cA: { value: new THREE.Color(o.cool || '#1d7fe0') }, cM: { value: new THREE.Color(o.mid || '#9a6fc4') }, cB: { value: new THREE.Color(o.hot || '#ee4a33') },
+    },
+    vertexShader: `attribute float aT; attribute float aH; attribute vec2 aC;
+      varying float vT, vH; varying vec2 vC; varying vec3 vN, vP;
+      void main(){ vT=aT; vH=aH; vC=aC; vN=normalMatrix*normal; vec4 p=modelViewMatrix*vec4(position,1.); vP=p.xyz; gl_Position=projectionMatrix*p; }`,
+    fragmentShader: `uniform float uP,uE,uA,uK; uniform vec3 cA,cM,cB; varying float vT,vH; varying vec2 vC; varying vec3 vN,vP;
+      float h(vec3 p){ p=fract(p*.3183099+vec3(.1,.2,.3)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+      float n(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
+        return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+                   mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      void main(){
+        float turn=(.5-vC.x)*2.;                       // slow turnover: out along the middle, back along the wall
+        float s=vT*uK-uP-uE*turn;
+        vec2 c=vC*vec2(5.,5.);
+        float wob=n(vec3(s*.8,c*.6))*1.3;
+        float a=n(vec3(s*1.1+wob,c*1.4+wob)), b=n(vec3(s*2.6+7.,c*2.9+wob));
+        float st=a*.62+b*.38;
+        float heat=clamp(vH+(st-.5)*.16*step(.001,vH)*step(vH,.999),0.,1.);
+        vec3 col=heat<.5?mix(cA,cM,heat*2.):mix(cM,cB,heat*2.-1.);
+        vec3 N=normalize(vN), E=normalize(-vP); if(dot(N,E)<0.)N=-N;
+        float lit=.62+.38*clamp(dot(N,normalize(vec3(.35,.8,.5))),0.,1.);
+        col*=lit*(.62+.75*st);
+        col+=vec3(.75,.9,1.)*smoothstep(.60,.78,st)*.42;          // bright threads that show the direction
+        col+=vec3(.8,.95,1.)*pow(1.-clamp(dot(N,E),0.,1.),3.)*.28;
+        gl_FragColor=vec4(col,uA);
+        #include <colorspace_fragment>
+      }`,
   });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!s.drag) return;
-    const dx = e.clientX - s.drag[0], dy = e.clientY - s.drag[1];
-    s.drag = [e.clientX, e.clientY];
-    s.yaw -= dx * 0.009; s.vy = -dx * 0.35;
-    if (e.pointerType === 'mouse') { s.pitch += dy * 0.007; s.vp = dy * 0.25; }
-    wake();
-  });
-  const drop = () => { s.drag = null; el.classList.remove('held'); if (REDUCED) s.vy = s.vp = 0; wake(); };
-  canvas.addEventListener('pointerup', drop);
-  canvas.addEventListener('pointercancel', drop);
-  canvas.addEventListener('keydown', (e) => {
-    const k = { ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0], ArrowUp: [0, 0.14], ArrowDown: [0, -0.14] }[e.key];
-    if (!k) return;
-    e.preventDefault(); s.spin = 0; s.yaw += k[0]; s.pitch += k[1]; wake();
-  });
+}
+const setWater = (g, fT, fH, fC) => {
+  const p = g.attributes.position, n = p.count, T = new Float32Array(n), H = new Float32Array(n), C = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = fC(x, y, z, i);
+    T[i] = fT(x, y, z, i); H[i] = fH(x, y, z, i); C[i * 2] = c[0]; C[i * 2 + 1] = c[1];
+  }
+  g.setAttribute('aT', new THREE.BufferAttribute(T, 1)); g.setAttribute('aH', new THREE.BufferAttribute(H, 1)); g.setAttribute('aC', new THREE.BufferAttribute(C, 2));
+  return g;
+};
+/* water in a box-shaped passage; fT and fH take x, y, z */
+const waterBox = (mat, [x0, y0, z0], [x1, y1, z1], fT, fH, seg = [12, 4, 12], across) => {
+  const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0, ...seg); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  return new THREE.Mesh(setWater(g, fT, fH, across || ((x, y, z) => [(z - z0) / (z1 - z0) * 1.7 + (x - x0) * 0.9, (y - y0) / (y1 - y0) + (x + z) * 0.35])), mat);
+};
+/* water in a pipe along a curve */
+const waterTube = (mat, curve, r, { t0 = 0, scale = 1, heat = 0, heat1 = heat, seg = 90, ends = true } = {}) => {
+  const L = curve.getLength(), R = 18, g = new THREE.TubeGeometry(curve, seg, r, R), ringOf = (i) => Math.floor(i / (R + 1)) / seg;
+  setWater(g, (x, y, z, i) => t0 + ringOf(i) * L * scale, (x, y, z, i) => mix(heat, heat1, ringOf(i)),
+    (x, y, z, i) => { const a = (i % (R + 1)) / R * Math.PI * 2; return [0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]; });
+  const m = new THREE.Mesh(g, mat);
+  if (ends) for (const e of [0, 1]) {
+    const c = setWater(new THREE.CircleGeometry(r, 20), () => t0 + e * L * scale, () => (e ? heat1 : heat), (x, y) => [0.5 + x / r / 2, 0.5 + y / r / 2]);
+    const k = new THREE.Mesh(c, mat); k.position.copy(curve.getPointAt(e)); k.quaternion.setFromUnitVectors(V(0, 0, 1), curve.getTangentAt(e)); m.add(k);
+  }
+  m.userData.t1 = t0 + L * scale;
+  return m;
+};
 
-  new ResizeObserver(size).observe(el);
-  new IntersectionObserver(([e]) => { s.seen = e.isIntersecting; s.last = performance.now(); wake(); }).observe(el);
-  size();
-  el.classList.add('live');
-  return { THREE, root, scene, s, wake, ticks };
+/* ---------- metal, plastic and X-ray shells ---------- */
+const metal = (color, roughness = 0.3, o = {}) => new THREE.MeshStandardMaterial({ color, metalness: 0.95, roughness, ...o });
+const matte = (color, roughness = 0.6, o = {}) => new THREE.MeshStandardMaterial({ color, metalness: 0.05, roughness, ...o });
+/* a copy that turns to glass in X-ray view: clear face-on, bright at the edges */
+function shell(base, xr, clear = 0.05, rim = 0.55) {
+  const m = base.clone();
+  m.transparent = true;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uX = xr;
+    s.fragmentShader = 'uniform float uX;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      float eg=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.2);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(gl_FragColor.rgb,vec3(.62,.84,.95),.7),uX);
+      gl_FragColor.a=mix(1.,${clear.toFixed(3)}+eg*${rim.toFixed(3)},uX);`);
+  };
+  m.customProgramCacheKey = () => 'shell' + clear + rim;
+  m.userData.shell = true;
+  return m;
 }
 
-/* moves numbers toward targets */
-function tween(st, vals, speed = 1.5) {
-  const from = { ...vals }, to = { ...vals };
-  let t = 1;
-  st.ticks.push((dt) => {
-    if (t >= 1) return false;
-    t = REDUCED ? 1 : Math.min(1, t + dt * speed);
-    for (const k in vals) vals[k] = from[k] + (to[k] - from[k]) * ease(t);
-    return true;
-  });
-  return (next) => { Object.assign(from, vals); Object.assign(to, next); t = 0; st.wake(); };
-}
-
-const metal = (color, rough = 0.32, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness: 0.93, roughness: rough, ...extra });
+/* ---------- shapes ---------- */
+const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
 const roundRect = (w, h, r) => {
   const p = new THREE.Shape(), x = -w / 2, y = -h / 2;
   p.moveTo(x + r, y); p.lineTo(x + w - r, y); p.absarc(x + w - r, y + r, r, -Math.PI / 2, 0);
@@ -130,194 +104,220 @@ const roundRect = (w, h, r) => {
   p.lineTo(x, y + r); p.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5);
   return p;
 };
-const slab = (shape, depth, mat, bevel = 0.03) => {
-  const g = new THREE.ExtrudeGeometry(shape, { depth: depth - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 12 });
+const hole = (s, x, y, r) => { const h = new THREE.Path(); h.absarc(x, y, r, 0, Math.PI * 2, true); s.holes.push(h); return s; };
+/* flat plate lying in x-z, sitting on y = 0 */
+const plate = (shape, t, mat, bevel = 0.02) => {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.001, t - bevel * 2), bevelEnabled: bevel > 0, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 14 });
   g.rotateX(-Math.PI / 2); g.translate(0, bevel, 0);
   return new THREE.Mesh(g, mat);
 };
-const lathe = (pts, mat, seg = 72) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), mat);
+const box = (w, h, d, mat, x = 0, y = 0, z = 0) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+/* box with softened edges, centred */
+const block = (w, h, d, mat, x = 0, y = 0, z = 0, r = 0.04) => {
+  const g = new THREE.ExtrudeGeometry(roundRect(w, h, Math.min(r * 1.6, w / 2.1, h / 2.1)), { depth: d - r * 2, bevelEnabled: true, bevelSize: r, bevelOffset: -r, bevelThickness: r, bevelSegments: 2, curveSegments: 6 });
+  g.translate(0, 0, -d / 2 + r);
+  return mesh(g, mat, x, y, z);
+};
+const cyl = (r, h, mat, x = 0, y = 0, z = 0, seg = 40) => mesh(new THREE.CylinderGeometry(r, r, h, seg), mat, x, y, z);
 
-/* ---------- cold plate ---------- */
-function buildPlate() {
-  const g = new THREE.Group();
-  const copper = metal('#d07a4a', 0.28), steel = metal('#cfd8dc', 0.3), dark = metal('#26343a', 0.5);
-  const lidMat = metal('#dd8a58', 0.22, { transparent: true });
-  const braze = new THREE.MeshStandardMaterial({ color: '#f0d9b0', metalness: 0.9, roughness: 0.4, emissive: '#ff8a3c', emissiveIntensity: 0 });
-
-  // base with a pocket, and fins in the pocket
-  const outer = roundRect(3.4, 3.4, 0.28);
-  outer.holes.push(new THREE.Path(roundRect(2.7, 2.7, 0.16).getPoints(10)));
-  const base = new THREE.Group();
-  const floor = slab(roundRect(3.4, 3.4, 0.28), 0.14, copper); floor.position.y = -0.12;
-  base.add(floor, slab(outer, 0.34, copper));
-  const N = 34, fins = new THREE.InstancedMesh(new THREE.BoxGeometry(0.028, 0.24, 2.0), copper, N);
-  const m = new THREE.Matrix4();
-  for (let i = 0; i < N; i++) fins.setMatrixAt(i, m.makeTranslation(-1.0 + i * (2.0 / (N - 1)), 0.14, 0));
-  base.add(fins);
-
-  // braze line round the pocket
-  const ring = roundRect(3.04, 3.04, 0.22).getPoints(16).map((p) => new THREE.Vector3(p.x, 0, p.y));
-  const seam = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true, 'centripetal'), 220, 0.035, 8, true), braze);
-  seam.position.y = 0.35;
-
-  // lid, screws, fittings and hoses
-  const lid = new THREE.Group();
-  const top = slab(roundRect(3.4, 3.4, 0.28), 0.16, lidMat);
-  lid.add(top);
-  for (const [x, z] of [[-1.45, -1.45], [1.45, -1.45], [-1.45, 1.45], [1.45, 1.45]]) {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.1, 6), steel); b.position.set(x, 0.2, z); lid.add(b);
+/* turned part with crisp edges. pts = closed outline [radius, height]. from/len pick an arc. */
+function turned(pts, from = 0, len = Math.PI * 2, seg = 72) {
+  let A = 0; for (let i = 0; i < pts.length; i++) { const [a, b] = pts[i], [c, d] = pts[(i + 1) % pts.length]; A += a * d - c * b; }
+  const P = A < 0 ? [...pts].reverse() : pts, pos = [], nor = [], idx = [], n = Math.max(6, Math.round(seg * len / (Math.PI * 2)));
+  for (let i = 0; i < P.length; i++) {
+    const [r0, y0] = P[i], [r1, y1] = P[(i + 1) % P.length], l = Math.hypot(r1 - r0, y1 - y0);
+    if (l < 1e-6 || (r0 < 1e-6 && r1 < 1e-6)) continue;
+    const nr = (y1 - y0) / l, ny = -(r1 - r0) / l, b = pos.length / 3;
+    for (let k = 0; k <= n; k++) {
+      const a = from + len * k / n, s = Math.sin(a), c = Math.cos(a);
+      pos.push(r0 * s, y0, r0 * c, r1 * s, y1, r1 * c); nor.push(nr * s, ny, nr * c, nr * s, ny, nr * c);
+    }
+    for (let k = 0; k < n; k++) { const q = b + k * 2; idx.push(q, q + 2, q + 1, q + 2, q + 3, q + 1); }
   }
-  const fits = [-0.75, 0.75].map((x, i) => {
-    const f = new THREE.Group();
-    f.add(lathe([[0.1, 0], [0.3, 0], [0.3, 0.1], [0.22, 0.14], [0.22, 0.3], [0.27, 0.32], [0.27, 0.42], [0.18, 0.46], [0.18, 0.62], [0.1, 0.62]], steel));
-    const c = new THREE.CatmullRomCurve3([[0, 0.5, 0], [0, 0.95, 0], [x * 0.25, 1.35, -0.25], [x * 0.7, 1.55, -0.95], [x * 0.9, 1.5, -1.7]].map((p) => new THREE.Vector3(...p)));
-    const hose = new THREE.Mesh(new THREE.TubeGeometry(c, 60, 0.15, 18), new THREE.MeshStandardMaterial({ color: i ? '#c8432f' : '#2f7fd6', roughness: 0.55, metalness: 0.1 }));
-    const end = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.3, 24), steel);
-    end.position.copy(c.getPoint(1)); end.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.getTangent(1)); f.add(end);
-    f.add(hose); f.position.set(x, 0.14, 0); lid.add(f);
-    return f;
-  });
-
-  // chip underneath
-  const chip = new THREE.Group();
-  const board = slab(roundRect(2.9, 2.9, 0.1), 0.09, new THREE.MeshStandardMaterial({ color: '#1d4a45', roughness: 0.7, metalness: 0.2 }), 0.01);
-  const die = slab(roundRect(1.5, 1.5, 0.05), 0.12, dark, 0.01); die.position.y = 0.09;
-  chip.add(board, die);
-  g.add(chip, base, seam, lid);
-  return { g, base, seam, lid, fits, chip, lidMat, braze };
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  return g;
 }
+/* turned part whose front third turns to glass, showing a true cut face behind it */
+const WEDGE = { mid: -0.35, half: 1.12 };
+function cutaway(pts, mat, cutMat, glass) {
+  const g = new THREE.Group(), a = WEDGE.mid - WEDGE.half, b = WEDGE.mid + WEDGE.half;
+  g.add(new THREE.Mesh(turned(pts, b, Math.PI * 2 - WEDGE.half * 2), mat));
+  const w = new THREE.Mesh(turned(pts, a, WEDGE.half * 2), glass); w.renderOrder = 6; g.add(w);
+  const s = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([r, y]) => new THREE.Vector2(r, y))));
+  for (const f of [a, b]) { const c = new THREE.Mesh(s, cutMat); c.rotation.y = f - Math.PI / 2; g.add(c); }
+  return g;
+}
+const inWedge = (a) => Math.abs(Math.atan2(Math.sin(a - WEDGE.mid), Math.cos(a - WEDGE.mid))) < WEDGE.half;
+/* coil spring along y; userData.len(L) stretches the coil without fattening the wire */
+const spring = (r, wire, turns, mat) => {
+  const N = turns * 28, p = [];
+  for (let i = 0; i <= N; i++) { const t = i / N, a = t * turns * Math.PI * 2; p.push(V(Math.cos(a) * r, t, Math.sin(a) * r)); }
+  const pos = [], nor = [], idx = [];
+  for (let i = 0; i <= N; i++) for (let k = 0; k <= 8; k++) { const a = i / N * turns * Math.PI * 2, q = k / 8 * Math.PI * 2, c = Math.cos(q), s = Math.sin(q); pos.push(Math.cos(a) * (r + wire * c), s * wire, Math.sin(a) * (r + wire * c)); nor.push(Math.cos(a) * c, s, Math.sin(a) * c); if (i < N && k < 8) { const b = i * 9 + k; idx.push(b, b + 9, b + 1, b + 1, b + 9, b + 10); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false;
+  m.userData.len = (L) => { const a = g.attributes.position; for (let i = 0; i <= N; i++) for (let k = 0; k <= 8; k++) a.setY(i * 9 + k, i / N * L + Math.sin(k / 8 * Math.PI * 2) * wire); a.needsUpdate = true; };
+  m.userData.len(1);
+  return m;
+};
+const ring = (R, r, mat, y = 0) => { const m = new THREE.Mesh(new THREE.TorusGeometry(R, r, 12, 72), mat); m.rotation.x = Math.PI / 2; m.position.y = y; return m; };
+const hexBolt = (r, h, mat) => { const g = new THREE.Group(); g.add(cyl(r, h, mat, 0, h / 2, 0, 6), cyl(r * 1.25, h * 0.2, mat, 0, 0, 0, 28)); return g; };
+const sockScrew = (r, h, mat, dark) => { const g = new THREE.Group(); g.add(cyl(r, h, mat, 0, h / 2, 0, 32), cyl(r * 0.52, 0.01, dark, 0, h + 0.002, 0, 6)); return g; };
+const many = (geo, mat, list) => { // list of [x, y, z, turn?]
+  const m = new THREE.InstancedMesh(geo, mat, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = V(0, 1, 0), one = V(1, 1, 1);
+  list.forEach(([x, y, z, ry = 0], i) => m.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromAxisAngle(Y, ry), one)));
+  return m;
+};
+/* pipe route through points with rounded bends */
+function route(pts, r = 0.3) {
+  const P = pts.map((p) => V(...p)), c = new THREE.CurvePath();
+  let at = P[0];
+  for (let i = 1; i < P.length - 1; i++) {
+    const a = P[i].clone().sub(P[i - 1]), b = P[i + 1].clone().sub(P[i]), q = Math.min(r, a.length() / 2.02, b.length() / 2.02);
+    const s = P[i].clone().addScaledVector(a.normalize(), -q), e = P[i].clone().addScaledVector(b.normalize(), q);
+    c.add(new THREE.LineCurve3(at, s)); c.add(new THREE.QuadraticBezierCurve3(s, P[i], e)); at = e;
+  }
+  c.add(new THREE.LineCurve3(at, P[P.length - 1]));
+  return new THREE.CatmullRomCurve3(c.getSpacedPoints(Math.max(24, Math.round(c.getLength() * 14))), false, 'centripetal');
+}
+const tube = (curve, r, mat, seg = 90) => new THREE.Mesh(new THREE.TubeGeometry(curve, seg, r, 22), mat);
+/* print something small on a face */
+const decal = (w, h, px, draw) => {
+  const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * h / w); draw(c.getContext('2d'), c.width, c.height);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+};
 
-function plateStage(el) {
-  const st = makeStage(el, { dist: 11.8, yaw: 0.65, pitch: 0.6, minPitch: 0.05 });
-  const A = buildPlate(), B = buildPlate();
-  st.root.add(A.g, B.g);
-  const v = { gap: 0, glow: 0, pull: 0, pair: 0, clear: 0, leak: 0, scan: 0 };
-  const go = tween(st, v);
-  const STATES = {
-    approval: { gap: 0, glow: 0, pull: 0, pair: 0, clear: 0, leak: 0, scan: 1 },
-    supplier: { gap: 0, glow: 0, pull: 0, pair: 1, clear: 0, leak: 0, scan: 0 },
-    ocp: { gap: 1, glow: 0, pull: 0, pair: 0, clear: 0, leak: 0, scan: 0 },
-    joints: { gap: 0.3, glow: 1, pull: 1, pair: 0, clear: 0, leak: 0, scan: 0 },
-    failure: { gap: 0, glow: 0, pull: 0, pair: 0, clear: 1, leak: 1, scan: 0 },
-  };
+const kit = { THREE, V, clamp, smooth, mix, setWater, waterBox, waterTube, metal, matte, mesh, roundRect, hole, plate, box, block, cyl, turned, cutaway, inWedge, WEDGE, spring, ring, hexBolt, sockScrew, many, route, tube, decal };
 
-  // drips from one fitting, and the light that sweeps the part
-  const drops = [...Array(7)].map(() => {
-    const d = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), new THREE.MeshStandardMaterial({ color: '#58b4ff', emissive: '#1668c9', emissiveIntensity: 0.6, roughness: 0.1 }));
-    d.visible = false; A.g.add(d); return d;
+/* ---------- the stage ---------- */
+export function mount(el, startValue) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const canvas = renderer.domElement;
+  canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', el.dataset.label);
+  el.prepend(canvas);
+
+  const scene = new THREE.Scene(), root = new THREE.Group();
+  scene.add(root);
+  // a studio for the metal to reflect: soft boxes in a graded room
+  const room = new THREE.Scene();
+  const soft = (w, h, x, y, z, c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
+  const sky = new THREE.SphereGeometry(20, 32, 16), sc = [];
+  for (let i = 0; i < sky.attributes.position.count; i++) { const c = new THREE.Color('#3a464c').lerp(new THREE.Color('#aebcc3'), smooth(-14, 16, sky.attributes.position.getY(i))); sc.push(c.r, c.g, c.b); }
+  sky.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+  room.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  soft(12, 7, 0, 10, -1, '#ffffff', 3.6); soft(3, 11, -10, 2, 5, '#e2f0ff', 4.6); soft(2.2, 10, 10, 1, 2, '#fff0e2', 4.4); soft(11, 1.4, 0, 2.5, 11, '#ffffff', 2.6);
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(room, 0.02).texture; pm.dispose();
+  const key = new THREE.DirectionalLight('#fff6ea', 2.1); key.position.set(4.5, 9, 6.5); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
+  Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 26 });
+  const fill = new THREE.DirectionalLight('#cfe6ff', 0.5); fill.position.set(-6, 3, 4);
+  scene.add(key, fill);
+
+  const xr = { value: 0 }, waters = [];
+  const model = MODELS[el.dataset.stage]({ ...kit, xr, glass: (m, c, r) => shell(m, xr, c, r),
+    water: (o) => { const m = makeWater(o); m.userData = { speed: 1, flow: 1 }; waters.push(m); return m; } });
+  root.add(model.group);
+  const shells = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.material.isShaderMaterial) { o.renderOrder = o.renderOrder || 2; return; }
+    if (o.material.userData.shell) { shells.push(o); o.renderOrder = o.renderOrder || 5; }
+    if (!o.userData.flat) o.castShadow = o.receiveShadow = true;
   });
-  const spot = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 10, 48), new THREE.MeshBasicMaterial({ color: '#ff5a44', transparent: true }));
-  spot.rotation.x = Math.PI / 2; spot.position.set(0.75, 0.56, 0); A.g.add(spot);
-  const sweep = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 1.5), new THREE.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
-  st.root.add(sweep);
 
-  let live = 0;
-  st.ticks.push((dt, now) => {
-    live = Math.max(0, live - dt);
-    for (const [p, sign] of [[A, -1], [B, 1]]) {
-      const k = v.gap;
-      p.g.position.set(sign * 1.75 * v.pair, -0.7 - 0.35 * k, 0);
-      p.g.scale.setScalar(1 - 0.3 * v.pair - 0.14 * k);
-      p.lid.position.y = 0.38 + 1.25 * k;
-      p.seam.position.y = 0.36 + 0.55 * k;
-      p.chip.position.y = -0.36 - 0.85 * k;
-      p.fits.forEach((f, i) => { f.position.y = 0.14 + 0.5 * v.pull + 0.35 * k * (v.pull ? 0 : 1); });
-      p.braze.emissiveIntensity = v.glow * (1.7 + (live && !REDUCED ? Math.sin(now * 4) * 0.7 : 0));
-      p.lidMat.opacity = 1 - 0.72 * v.clear;
-      p.lidMat.depthWrite = v.clear < 0.5;
+  // name tags with leader lines
+  const tags = document.createElement('div'); tags.className = 'tags'; tags.setAttribute('aria-hidden', 'true');
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); tags.append(svg);
+  const labels = model.tags.map(([text, at, dx, dy, minor]) => {
+    const line = document.createElementNS(NS, 'line'), dot = document.createElementNS(NS, 'circle'), s = document.createElement('span');
+    dot.setAttribute('r', 3.5); s.textContent = text; svg.append(line, dot); tags.append(s);
+    return { at, dx, dy, minor, line, dot, s };
+  });
+  el.append(tags);
+
+  const view = { x: 0, y: 0, z: 0, ...model.view }, { fov = 26, yaw, pitch, minPitch = -0.35, maxPitch = 1.3, wide = 1.45 } = view;
+  const camera = new THREE.PerspectiveCamera(fov, 1, 0.5, 80);
+  const st = { yaw, pitch, vy: 0, vp: 0, drag: null, fit: 1, seen: false, held: REDUCED, last: 0, x: 0, v: startValue, vTo: startValue, w: 1, h: 1 };
+
+  const tmp = V(0, 0, 0);
+  const placeTags = () => {
+    if (!tags.classList.contains('on')) return;
+    const k = clamp(st.w / 900, 0.42, 1);
+    for (const l of labels) {
+      const off = l.minor && st.w < 560; // fewer tags on phones
+      l.s.hidden = off; l.line.style.display = l.dot.style.display = off ? 'none' : '';
+      if (off) continue;
+      const p = typeof l.at === 'function' ? tmp.copy(l.at()) : model.group.localToWorld(tmp.copy(l.at));
+      p.project(camera);
+      const X = (p.x * 0.5 + 0.5) * st.w, Y = (-p.y * 0.5 + 0.5) * st.h, lw = l.s.offsetWidth, lh = l.s.offsetHeight;
+      const tx = clamp(X + l.dx * k - lw / 2, 6, st.w - lw - 6), ty = clamp(Y + l.dy * k - lh / 2, 6, st.h - lh - 6);
+      l.s.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px)`;
+      l.dot.setAttribute('cx', X); l.dot.setAttribute('cy', Y);
+      l.line.setAttribute('x1', X); l.line.setAttribute('y1', Y);
+      l.line.setAttribute('x2', tx + lw / 2); l.line.setAttribute('y2', ty + lh / 2);
     }
-    B.g.visible = v.pair > 0.01;
-    spot.visible = v.leak > 0.01;
-    spot.material.opacity = v.leak;
-    spot.scale.setScalar(1 + (live && !REDUCED ? 0.18 * Math.sin(now * 5) : 0));
-    drops.forEach((d, i) => {
-      const t = ((now * 0.55 + i / drops.length) % 1);
-      d.visible = v.leak > 0.6 && (live > 0 || i < 2);
-      const a = 0.5 + i * 0.35, r = 0.3 + (REDUCED || !live ? 0.35 + i * 0.4 : t * 1.35);
-      const over = Math.max(0, r - 1.0);
-      d.position.set(0.75 + Math.cos(a - 1) * r * 0.75, 0.58 - over * over * 5, Math.sin(a) * r * 1.5);
-    });
-    const go = v.scan * (live > 0 && !REDUCED ? 1 : 0);
-    sweep.visible = go > 0.02;
-    sweep.material.opacity = 0.28 * go;
-    sweep.position.set(0, 0.2, Math.sin(now * 1.5) * 1.9);
-    return live > 0;
-  });
-
-  const set = (name) => {
-    if (!STATES[name] || el.dataset.now === name) return;
-    el.dataset.now = name; live = REDUCED ? 0 : 5; go(STATES[name]);
   };
-  st.wake();
-  return { set };
-}
-
-/* ---------- quick disconnect ---------- */
-function couplingStage(el) {
-  const st = makeStage(el, { dist: 10.5, yaw: 0.35, pitch: 0.32, minPitch: -0.6, maxPitch: 1.1, wide: 1.5 });
-  const cut = new THREE.Plane(new THREE.Vector3(0, 0, -1), 9);
-  const opt = { side: THREE.DoubleSide, clippingPlanes: [cut] };
-  const plum = metal('#a65fc0', 0.34, opt), steel = metal('#cfd8dc', 0.26, opt), seal = new THREE.MeshStandardMaterial({ color: '#1c262b', roughness: 0.8, ...opt });
-  const axis = new THREE.Group(); axis.rotation.z = -Math.PI / 2; st.root.add(axis); // lathe axis points right
-
-  // socket on the left
-  const S = new THREE.Group();
-  S.add(lathe([[0.3, -2.9], [0.52, -2.9], [0.52, -2.2], [0.8, -2.15], [0.8, -1.75], [1.02, -1.68], [1.02, -0.1], [0.95, 0], [0.72, 0], [0.72, -1.3], [0.3, -1.34], [0.3, -2.9]], plum));
-  const ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 1.0, 0.05), plum, 48), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
-  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; ribs.setMatrixAt(i, M.compose(new THREE.Vector3(Math.cos(a) * 1.03, -0.85, Math.sin(a) * 1.03), Q.setFromAxisAngle(Y, -a), new THREE.Vector3(1, 1, 1))); }
-  const sv = lathe([[0, -1.2], [0.27, -1.2], [0.27, -0.95], [0.16, -0.75], [0, -0.75]], steel); // spring valve
-  const o1 = new THREE.Mesh(new THREE.TorusGeometry(0.69, 0.05, 12, 60), seal); o1.rotation.x = Math.PI / 2; o1.position.y = -0.35;
-  S.add(ribs, sv, o1);
-  // plug on the right
-  const P = new THREE.Group();
-  const th = []; for (let i = 0; i < 6; i++) th.push([0.56, 1.25 + i * 0.16], [0.66, 1.33 + i * 0.16]);
-  P.add(lathe([[0.3, 0], [0.62, 0], [0.64, 0.05], [0.64, 0.72], [0.86, 0.76], [0.98, 0.84], [0.98, 1.16], [0.86, 1.22], ...th, [0.56, 2.25], [0.5, 2.3], [0.5, 2.9], [0.3, 2.9], [0.3, 0]], steel));
-  const pv = lathe([[0, 0.02], [0.27, 0.02], [0.27, 0.3], [0, 0.3]], plum);
-  const o2 = new THREE.Mesh(new THREE.TorusGeometry(0.63, 0.045, 12, 60), seal); o2.rotation.x = Math.PI / 2; o2.position.y = 0.4;
-  P.add(pv, o2);
-  axis.add(S, P);
-
-  // coolant beads in the bore, and one drip
-  const nB = 170, bead = new THREE.InstancedMesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshStandardMaterial({ color: '#6cc0ff', emissive: '#1f7fe0', emissiveIntensity: 1.1 }), nB);
-  axis.add(bead);
-  const seed = [...Array(nB)].map((_, i) => [(i * 0.618) % 1, Math.sqrt((i * 0.377) % 1) * 0.24, i * 2.39996]);
-  const drip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({ color: '#6cc0ff', emissive: '#1668c9', emissiveIntensity: 0.6, roughness: 0.1 }));
-  drip.visible = false; st.root.add(drip);
-
-  const v = { join: 0, open: 0 };
-  const go = tween(st, v, 2.4);
-  let flow = 0, fall = 9;
-  st.ticks.push((dt, now) => {
-    const j = v.join, gap = 1.9 * (1 - j);
-    S.position.y = -gap / 2 + 0.35 * j; P.position.y = gap / 2 - 0.8 * j + 0.35 * j;
-    const press = Math.max(0, (j - 0.7) / 0.3); // the two valves push each other open
-    sv.position.y = -0.22 * press; pv.position.y = 0.28 * press;
-    cut.constant = 9 - 9 * v.open; // in front of the axis when closed, through it when open
-    flow = Math.max(0, flow - dt);
-    const run = j > 0.97;
-    bead.visible = v.open > 0.5;
-    for (let i = 0; i < nB; i++) {
-      const [a, r, w] = seed[i];
-      let y = run ? ((a + (REDUCED ? 0 : now * 0.32)) % 1) * 5.4 - 2.7 : -2.8 + a * 1.25;
-      const wide = run && y > -1.0 && y < 0.2 ? 0.27 : 0; // around the open valves
-      M.makeTranslation(Math.cos(w) * (r + wide), y + (run ? 0 : S.position.y), Math.sin(w) * (r + wide));
-      bead.setMatrixAt(i, M);
+  let raf = 0;
+  const frame = (now) => {
+    raf = 0;
+    const dt = Math.min(0.05, (now - st.last) / 1000 || 0.016); st.last = now;
+    if (!st.drag) {
+      st.yaw += st.vy * dt; st.pitch += st.vp * dt;
+      const f = Math.exp(-dt * 4); st.vy *= f; st.vp *= f;
     }
-    bead.instanceMatrix.needsUpdate = true;
-    fall += dt;
-    drip.visible = fall < 0.9 && !REDUCED;
-    drip.position.set(-0.1, -0.75 - fall * fall * 3.4, 0.2);
-    return (run && flow > 0 && bead.visible) || fall < 0.9;
-  });
-  cut.normal.set(0, 0, -1);
-  let was = 0;
-  const join = (x) => {
-    if (x < 0.5 && was >= 0.97) fall = -0.25;
-    if (x >= 0.97) flow = 6;
-    was = x < 0.5 ? 0 : Math.max(was, x);
-    go({ join: x }); st.s.spin = 0;
+    st.pitch = clamp(st.pitch, minPitch, maxPitch);
+    st.v += (st.vTo - st.v) * (REDUCED ? 1 : 1 - Math.exp(-dt * 7)); if (Math.abs(st.vTo - st.v) < 0.0005) st.v = st.vTo;
+    xr.value += (st.x - xr.value) * (REDUCED ? 1 : 1 - Math.exp(-dt * 5)); if (Math.abs(st.x - xr.value) < 0.002) xr.value = st.x;
+    for (const s of shells) { s.material.depthWrite = xr.value < 0.4; s.castShadow = xr.value < 0.4; }
+    const run = st.held ? 0 : dt;
+    for (const w of waters) { // steady flow, and the slow turnover behind a shut valve
+      const u = w.uniforms, d = w.userData;
+      u.uP.value += run * 1.9 * d.speed * d.flow; u.uE.value += run * 0.62 * (1 - d.flow);
+    }
+    model.group.updateMatrixWorld();
+    model.update(st.v, run, view); // a model may move the camera's aim as its slider moves
+    const d = view.dist * st.fit;
+    camera.position.set(Math.sin(st.yaw) * Math.cos(st.pitch) * d + view.x, Math.sin(st.pitch) * d + view.y, Math.cos(st.yaw) * Math.cos(st.pitch) * d + view.z);
+    camera.lookAt(view.x, view.y, view.z);
+    renderer.render(scene, camera); placeTags();
+    if (!st.held || st.drag || Math.abs(st.vy) + Math.abs(st.vp) > 0.004 || st.v !== st.vTo || xr.value !== st.x) wake();
   };
-  return { join, open: (on) => { go({ open: on ? 1 : 0 }); if (on) flow = 6; } };
-}
+  function wake() { if (!raf && st.seen) raf = requestAnimationFrame(frame); }
+  const size = () => {
+    st.w = el.clientWidth; st.h = el.clientHeight; if (!st.w || !st.h) return;
+    renderer.setSize(st.w, st.h, false); camera.aspect = st.w / st.h; st.fit = Math.max(1, wide / camera.aspect); camera.updateProjectionMatrix(); wake();
+  };
 
-export const mount = (el) => (el.dataset.stage === 'coupling' ? couplingStage(el) : plateStage(el));
+  canvas.addEventListener('pointerdown', (e) => { st.drag = [e.clientX, e.clientY]; st.vy = st.vp = 0; canvas.setPointerCapture(e.pointerId); el.classList.add('held'); wake(); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!st.drag) return;
+    const dx = e.clientX - st.drag[0], dy = e.clientY - st.drag[1]; st.drag = [e.clientX, e.clientY];
+    st.yaw -= dx * 0.008; st.vy = REDUCED ? 0 : -dx * 0.28;
+    if (e.pointerType === 'mouse') { st.pitch += dy * 0.006; st.vp = REDUCED ? 0 : dy * 0.2; }
+    wake();
+  });
+  const drop = () => { st.drag = null; el.classList.remove('held'); wake(); };
+  canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
+  canvas.addEventListener('keydown', (e) => {
+    const k = { ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0], ArrowUp: [0, 0.14], ArrowDown: [0, -0.14] }[e.key];
+    if (!k) return; e.preventDefault(); st.yaw += k[0]; st.pitch += k[1]; wake();
+  });
+  new ResizeObserver(size).observe(el);
+  new IntersectionObserver(([e]) => { st.seen = e.isIntersecting; st.last = performance.now(); wake(); }).observe(el);
+  size(); el.classList.add('live');
+  return {
+    held: st.held,
+    set: (v) => { st.vTo = v; wake(); },
+    xray: (on) => { st.x = on ? 1 : 0; tags.classList.toggle('on', on); wake(); },
+    hold: (on) => { st.held = on; wake(); },
+  };
+}
