@@ -1,0 +1,4 @@
+# local only: source catalog (third-party images) and internal planning documents
+reference/
+docs/
+.claude/
