@@ -488,7 +488,7 @@ page = f'''<!DOCTYPE html>
     <section class="map" id="parts" aria-labelledby="parts-h">
       <div class="wrap">
         <div class="map-head">{PIPE}
-          <p class="intro">ASTRO is a Los Angeles engineering company that qualifies materials, processes and parts, whether additively manufactured, casted, forged, machined or joined, for aerospace, space, nuclear, energy, EV and robotic applications. We test to the governing standard or your own procedure, report in your format and keep every specimen traceable.</p>
+          <p class="intro">ASTRO is a Los Angeles engineering company that qualifies materials, processes and parts, whether additively manufactured, cast, forged, machined or joined, for data center, aerospace, space, nuclear, energy, EV and robotic applications. We test to the governing standard or your own procedure, report in your format and keep every specimen traceable.</p>
           <p class="over">Making AI Cool</p>
           <h2 id="parts-h">From the chip to the rack.</h2>
           <p class="big">Test plans built from OCP specs</p>
