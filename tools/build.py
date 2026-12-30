@@ -2,7 +2,7 @@
   python tools/build.py
 Words and numbers are in this file, drawings in figs.py, spec data in specs.json (from make_specs.py).
 """
-import html, json, pathlib, re, sys
+import hashlib, html, json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import figs
 from figs import f
@@ -424,6 +424,14 @@ MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.8 8.8 
 nav = "".join(f'<a href="#{c["id"]}" style="--c:var(--{c["c"]})">{e(c["nav"])}</a>' for c in CH) + '<a href="#all-specs">All specs</a>'
 opts = "".join(f"<option>{e(c['part'])}</option>" for c in CH) + "<option>Something else</option>"
 
+# each file's address carries a fingerprint of its contents, so a browser can never pair this page with an old copy
+def v(name):
+    data = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
+    return f"{name}?v={hashlib.sha256(data).hexdigest()[:10]}"
+
+
+IMPORTS = json.dumps({"imports": {f"./{n}": f"./{v(n)}" for n in ("js/stage.js", "js/models.js", "js/vendor/three.min.js")}})
+
 page = f'''<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
@@ -445,9 +453,10 @@ page = f'''<!DOCTYPE html>
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="{v("css/site.css")}">
   <script>{HEAD_JS}</script>
-  <script src="js/site.js" defer></script>
+  <script type="importmap">{IMPORTS}</script>
+  <script src="{v("js/site.js")}" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>

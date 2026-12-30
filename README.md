@@ -2,7 +2,7 @@
 
 A small site made from ASTRO's Data Center Cooling Catalog 2027 and its list of OCP documents. Plain HTML, CSS and JavaScript, served by GitHub Pages straight from `main`.
 
-- `index.html` is the whole page, written by `tools/build.py`. Change words and numbers there, then run `python tools/build.py`. Nothing to install
+- `index.html` is the whole page, written by `tools/build.py`. Change words and numbers there, then run `python tools/build.py`. Nothing to install. Run it after changing any CSS or JavaScript too: it stamps each file's address so browsers fetch the new one
 - `tools/figs.py` holds the line drawings, and `tools/specs.json` the OCP requirements
 - `tools/make_specs.py` remakes the OCP PDFs in `specs/` when the spreadsheet changes
 - `css/site.css` is the look. Light and dark colours are at the top
