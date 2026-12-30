@@ -2,7 +2,7 @@
   python tools/build.py
 Words and numbers are in this file, drawings in figs.py, spec data in specs.json (from make_specs.py).
 """
-import hashlib, html, json, pathlib, re, sys
+import base64, hashlib, html, json, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import figs
 from figs import f
@@ -416,7 +416,7 @@ def space():
 
 
 # ------------------------------------------------------------------ the page
-BASE = "https://albuhrrito.github.io/astro-data-center-cooling/"
+BASE = "https://astrocoolinglab.com/"
 MAIN = "https://astrotestlab.com/"
 DESC = "ASTRO is a Los Angeles test lab for space and data center hardware. Send us your data center cooling sample, and we’ll help you get it ready for your customer."
 HEAD_JS = "(d=>{d.className=matchMedia('(prefers-reduced-motion: reduce)').matches?'js':'js motion';try{if(localStorage.theme==='light')d.dataset.theme='light'}catch{}})(document.documentElement)"
@@ -456,6 +456,7 @@ def head(title, desc, url, share, extra=""):
   <link rel="stylesheet" href="{v("css/site.css")}">
   <script>{HEAD_JS}</script>
 {extra}  <script src="{v("js/site.js")}" defer></script>
+  <script type="module" src="{v("js/analytics.js")}"></script>
 </head>
 '''
 
@@ -491,7 +492,7 @@ def foot(home, contact):
     <div class="wrap">
       <a href="{MAIN}" aria-label="ASTRO main site"><img src="img/astro-mark-black.svg" alt="ASTRO" width="339" height="348" loading="lazy"></a>
       <p>ISO/IEC 17025 accredited. AS9100 and ISO 9001 certified.<br><a class="lnk" href="{(home or "./") if home else "why-astro.html"}">{"Data center cooling catalog" if home else "Why ASTRO"}</a></p>
-      <p><a class="lnk" href="mailto:{MAIL}">{MAIL}</a><br><a class="lnk" href="{MAIN}">astrotestlab.com</a></p>
+      <p><a class="lnk" href="mailto:{MAIL}">{MAIL}</a><br><a class="lnk" href="{MAIN}">astrotestlab.com</a><br><a class="lnk" href="{MAIN}privacy">Privacy</a></p>
     </div>
   </footer>
   <nav class="callbar" aria-label="Contact"><a class="btn" href="{contact}">Talk to an engineer</a></nav>
@@ -648,7 +649,7 @@ def section(sid, frm, c, title, body, cls=""):
 facts = lambda rows: "".join(f"<li><strong>{e(a)}</strong> <span>{e(b)}</span></li>" for a, b in rows)
 chain = "".join(f'<li{" class=end" if i == len(CHAIN) - 1 else ""}>{e(s)}</li>' for i, s in enumerate(CHAIN))
 more = "".join(f'<li><a href="{MAIN}{u}"><strong>{e(a)}</strong> <span>{e(b)}</span></a></li>' for u, a, b in MORE)
-why = head("Why ASTRO | Data Center Cooling", "Who tests your data center hardware: one Los Angeles campus that builds, machines, breaks and reports.", BASE + "why-astro.html", "Why ASTRO") + f'''<body class="about">
+why = head("Why ASTRO | Data Center Cooling", "Who tests your data center hardware: one Los Angeles campus that builds, machines, breaks and reports.", BASE + "why-astro", "Why ASTRO") + f'''<body class="about">
 {top("./")}
 
   <main id="main">
@@ -688,3 +689,21 @@ for n, h in built.items():
         if anchor and anchor not in ids[to]:
             bad.append(path + "#" + anchor)
     print(n, len(h.encode()) // 1024, "KB, duplicate ids:", {x for x in ids[n] if ids[n].count(x) > 1} or "none", "| broken links:", bad or "none")
+
+# Cloudflare: security headers. Inline scripts are allowed by fingerprint only, so this is remade with the pages
+sha = lambda t: "'sha256-" + base64.b64encode(hashlib.sha256(t.encode()).digest()).decode() + "'"
+inline = {t for h in [*built.values(), (ROOT / "404.html").read_text(encoding="utf-8")] for t in re.findall(r"<script(?: type=\"importmap\")?>(.*?)</script>", h, re.S)}
+csp = "; ".join(["default-src 'self'", "script-src 'self' " + " ".join(sorted(map(sha, inline))), "style-src 'self' 'unsafe-inline'",
+                 "img-src 'self' data: blob:", "font-src 'self'", "connect-src 'self' https://us.i.posthog.com", "object-src 'self'",
+                 "base-uri 'self'", "form-action 'self' mailto:", "frame-ancestors 'none'", "upgrade-insecure-requests"])
+(ROOT / "_headers").write_text(f"""/*
+  Content-Security-Policy: {csp}
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+""", encoding="utf-8", newline="\n")

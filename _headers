@@ -1,0 +1,10 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-6STiSwtiZLbZxb4E2YZy0Bn9nJkRfMTFOombMJ7oIIE=' 'sha256-I59W6Gf2VkBn76TDS5HtJ/iOd43vloxdEE/ReA/X1v8=' 'sha256-sfyT0PCNiT//Q63fGJHlgw6mgo/uofep/S5LAtBNaqw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://us.i.posthog.com; object-src 'self'; base-uri 'self'; form-action 'self' mailto:; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable

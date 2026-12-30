@@ -1,0 +1,10 @@
+.*
+node_modules
+tools
+reference
+docs
+README.md
+package.json
+package-lock.json
+wrangler.jsonc
+__pycache__

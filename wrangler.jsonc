@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Static site on Cloudflare Workers: no server code. .assetsignore lists what is not published.
+  "name": "astrocoolinglab",
+  "compatibility_date": "2026-12-29",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "astrocoolinglab.com", "custom_domain": true }, { "pattern": "www.astrocoolinglab.com", "custom_domain": true }]
+}
