@@ -184,6 +184,7 @@ h4, .name { font-size: 1.1875rem; font-stretch: 100%; letter-spacing: 0; font-we
 /* ---------- line map ---------- */
 .map .wrap { padding-block: 40px var(--gap); }
 .map-head { position: relative; padding-right: 140px; }
+.intro { max-width: 40em; margin-bottom: clamp(72px, 9vw, 120px); font-size: clamp(1.25rem, 2.1vw, 1.6875rem); line-height: 1.45; text-wrap: pretty; }
 .over { margin-bottom: 14px; font-size: 1.25rem; font-weight: 650; font-stretch: 112%; }
 .map-head h2 { margin-bottom: 22px; }
 .map-head .terms { margin-top: 10px; }
