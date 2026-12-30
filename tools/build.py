@@ -96,16 +96,20 @@ STOPS = [
 ]
 
 
-def arcs(kind):
-    """Five concentric strokes: half turn (right side) or quarter elbow. Colour comes from CSS or a gradient."""
-    if kind == "uturn":
-        return "".join(f'<path d="M0 {f(86-75-o)}A{f(75+o)} {f(75+o)} 0 0 1 0 {f(86+75+o)}"/>' for o in (-10, -5, 0, 5, 10))
-    if kind == "up":     # from the row (left edge) up to a vertical at x=75
-        return "".join(f'<path d="M0 {f(75+o)}A{f(75+o)} {f(75+o)} 0 0 0 {f(75+o)} 0"/>' for o in (-10, -5, 0, 5, 10))
-    if kind == "down":   # from the row (right edge) round to a vertical going down at x=11
-        return "".join(f'<path d="M86 {f(11+o)}A{f(75-o)} {f(75-o)} 0 0 0 {f(11+o)} 86"/>' for o in (-10, -5, 0, 5, 10))
-    if kind == "branch":  # off the main line, down and to the right
-        return "".join(f'<path d="M{f(11+o)} 0A{f(44-o)} {f(44-o)} 0 0 0 55 {f(44-o)}"/>' for o in (-10, -5, 0, 5, 10))
+def arcs(kind, stroke="var(--c)"):
+    """Five concentric strokes, drawn in the direction the coolant runs: a grey set, and a lit set that fills over it."""
+    O = (-10, -5, 0, 5, 10)
+    d = {
+        "uturn": [f"M0 {f(11-o)}A{f(75+o)} {f(75+o)} 0 0 1 0 {f(161+o)}" for o in O],   # half turn on the right
+        "up": [f"M{f(75+o)} 0A{f(75+o)} {f(75+o)} 0 0 1 0 {f(75+o)}" for o in O],       # from above, round into the first row
+        "down": [f"M86 {f(11+o)}A{f(75-o)} {f(75-o)} 0 0 0 {f(11+o)} 86" for o in O],   # out of the last row, down the page
+        "branch": [f"M{f(11+o)} 0A{f(44-o)} {f(44-o)} 0 0 0 55 {f(44-o)}" for o in O],  # off the main line
+    }[kind]
+    return ('<g class="unlit">' + "".join(f'<path d="{x}"/>' for x in d) + f'</g><g class="lit" stroke="{stroke}">'
+            + "".join(f'<path pathLength="1" d="{x}"/>' for x in d) + "</g>")
+
+
+PIPE = '<i class="pipe" aria-hidden="true"></i>'
 
 
 def cgrad(i, a, b):
@@ -120,15 +124,15 @@ def linemap():
         prev = CH[i - 1]["c"] if i else "hot"
         turn = ""
         if i == 0:
-            turn += '<svg class="turn up" viewBox="0 0 86 86" aria-hidden="true"><g stroke="var(--copper)">' + arcs("up") + "</g></svg>"
+            turn += '<svg class="turn up" viewBox="0 0 86 86" aria-hidden="true">' + arcs("up", "var(--copper)") + "</svg>"
         if i < 4:
             nxt = CH[i + 1]["c"]
             turn += (f'<svg class="turn half {side}" viewBox="0 0 86 172" aria-hidden="true">{cgrad("t%d" % i, c["c"], nxt)}'
-                     f'<g fill="none" stroke="url(#t{i})">{arcs("uturn")}</g></svg>')
+                     f'{arcs("uturn", f"url(#t{i})")}</svg>')
         else:
-            turn += '<svg class="turn down" viewBox="0 0 86 86" aria-hidden="true"><g stroke="var(--steel)">' + arcs("down") + "</g></svg>"
+            turn += '<svg class="turn down" viewBox="0 0 86 86" aria-hidden="true">' + arcs("down", "var(--steel)") + "</svg>"
         stops = "".join(f'<li><a href="#{h}">{e(t)}</a></li>' for t, h in STOPS[i])
-        out.append(f'''        <li class="row" style="--c:var(--{c["c"]});--from:var(--{prev})">
+        out.append(f'''        <li class="row" style="--c:var(--{c["c"]});--from:var(--{prev})">{PIPE}
           <h3><a href="#{c["id"]}">{e(c["name"])}</a></h3>
           <div class="strip" aria-hidden="true"></div>{turn}
           <ul class="stops">{stops}</ul>
@@ -180,7 +184,7 @@ def model(c):
     k = c["id"]
     v = 60 if k == "coolant-distribution" else 100 if k in ("quick-disconnects", "power") else 0
     return f'''        <div class="model">
-          <div class="stage" data-stage="{k}" data-label="{alt} Drag or use the arrow keys to turn it."><p class="no3d">This 3D model needs a browser with WebGL turned on. The drawing below shows the same part.</p></div>
+          <div class="stage" data-stage="{k}" data-label="{alt} Drag or use the arrow keys to turn it."><p class="wait" role="status">Loading the 3D model</p><p class="no3d">This 3D model needs a browser with WebGL turned on. The drawing below shows the same part.</p></div>
           <div class="model-bar">
             <div><h3>{h}</h3><p>{words}</p></div>
             <div class="model-ctl">
@@ -214,7 +218,7 @@ def chapter(i, c):
             </li>''' for p in c["prods"])
     return f'''
     <section class="sec chapter" id="{c["id"]}" style="--c:var(--{c["c"]});--from:var(--{prev})" aria-labelledby="{c["id"]}-h">
-      <div class="wrap line">
+      <div class="wrap line">{PIPE}
         <header class="opener">
           <h2 id="{c["id"]}-h"><span class="word" data-word="{c["word"][:-1].lower()}">{letters(c["word"])}</span> <span class="topic">{e(c["name"])}</span></h2>
           <p class="big">{"<br> ".join(e(s) for s in c["sub"])}</p>
@@ -474,20 +478,20 @@ page = f'''<!DOCTYPE html>
 
     <section class="map" id="parts" aria-labelledby="parts-h">
       <div class="wrap">
-        <div class="map-head">
+        <div class="map-head">{PIPE}
           <h2 id="parts-h">From the chip to the rack.</h2>
           <p class="big">Tested to Open Compute Project (OCP) specs.</p>
           <p class="terms">OCP is an industry group that shares open designs and test requirements for data center hardware.</p>
         </div>
-        <ol class="rows fig">
+        <ol class="rows">
 {linemap()}
         </ol>
-        <p class="other">Don’t see your part? If it holds pressure, moves heat or carries load, <a class="lnk" href="#contact" data-part="Something else">ask us</a>.</p>
+        <p class="other">{PIPE}Don’t see your part? If it holds pressure, moves heat or carries load, <a class="lnk" href="#contact" data-part="Something else">ask us</a>.</p>
       </div>
     </section>
 
     <section class="sec why" id="why" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="why-h">
-      <div class="wrap line">
+      <div class="wrap line">{PIPE}
         <h2 id="why-h">Skip the line.</h2>
         <p class="big">Be the part that’s ready.</p>
         <div class="orders">
@@ -515,7 +519,7 @@ page = f'''<!DOCTYPE html>
 {"".join(chapter(i, c) for i, c in enumerate(CH))}
 
     <section class="sec specs" id="all-specs" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="specs-h">
-      <div class="wrap line">
+      <div class="wrap line">{PIPE}
         <h2 id="specs-h">All 20 specs, side by side.</h2>
         {KEY}
         <h3>How hot, how cold</h3>
@@ -534,7 +538,7 @@ page = f'''<!DOCTYPE html>
     </section>
 
     <section class="sec space" id="space" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="space-h">
-      <div class="wrap line">
+      <div class="wrap line">{PIPE}
         <h2 id="space-h">Tested for space.</h2>
         <p class="big">Rockets and AI racks ask the same things of a part.</p>
 {space()}
@@ -542,10 +546,10 @@ page = f'''<!DOCTYPE html>
     </section>
 
     <section class="sec contact" id="contact" style="--c:var(--ink);--from:var(--steel)" aria-labelledby="contact-h">
-      <div class="wrap line">
+      <div class="wrap line">{PIPE}
         <h2 id="contact-h">Front of the line.</h2>
         <p class="big">Good parts get stuck waiting on testing. Let’s get yours moving.</p>
-        <div class="branch steps">
+        <div class="branch steps">{PIPE}
           <svg class="elbow" viewBox="0 0 55 55" aria-hidden="true">{arcs("branch")}</svg>
           <ol class="prods" aria-label="What happens next"><li>Drawing</li><li>Test plan</li><li>Testing</li><li class="end">Ready</li></ol>
         </div>

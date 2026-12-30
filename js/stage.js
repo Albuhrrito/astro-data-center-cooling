@@ -190,23 +190,19 @@ const decal = (w, h, px, draw) => {
 
 const kit = { THREE, V, clamp, smooth, mix, setWater, waterBox, waterTube, metal, matte, mesh, roundRect, hole, plate, box, block, cyl, turned, cutaway, inWedge, WEDGE, spring, ring, hexBolt, sockScrew, many, route, tube, decal };
 
-/* ---------- the stage ---------- */
-export function mount(el, startValue) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+/* ---------- one renderer for every model ----------
+   Each stage is a plain 2D canvas; the shared renderer draws a model and copies the picture across.
+   One graphics context instead of five, and one place to recover if the browser takes it away. */
+let shared = null;
+function studio() {
+  if (shared) return shared;
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch (e) { throw Object.assign(new Error(e.message), { name: 'NoWebGL' }); }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const canvas = renderer.domElement;
-  canvas.tabIndex = 0;
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', el.dataset.label);
-  el.prepend(canvas);
-
-  const scene = new THREE.Scene(), root = new THREE.Group();
-  scene.add(root);
-  // a studio for the metal to reflect: soft boxes in a graded room
+  // a room for the metal to reflect: soft boxes under a graded sky
   const room = new THREE.Scene();
   const soft = (w, h, x, y, z, c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
   const sky = new THREE.SphereGeometry(20, 32, 16), sc = [];
@@ -214,8 +210,27 @@ export function mount(el, startValue) {
   sky.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
   room.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
   soft(12, 7, 0, 10, -1, '#ffffff', 3.6); soft(3, 11, -10, 2, 5, '#e2f0ff', 4.6); soft(2.2, 10, 10, 1, 2, '#fff0e2', 4.4); soft(11, 1.4, 0, 2.5, 11, '#ffffff', 2.6);
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(room, 0.02).texture; pm.dispose();
+  shared = { renderer, stages: new Set(), lost: false, light() { const pm = new THREE.PMREMGenerator(renderer); this.env = pm.fromScene(room, 0.02).texture; pm.dispose(); for (const s of this.stages) s.relight(this.env); } };
+  shared.light();
+  const gl = renderer.domElement;
+  gl.addEventListener('webglcontextlost', (e) => { e.preventDefault(); shared.lost = true; });
+  gl.addEventListener('webglcontextrestored', () => { shared.lost = false; shared.light(); });
+  return shared;
+}
+
+/* ---------- the stage ---------- */
+export async function mount(el, startValue) {
+  const S = studio(), { renderer } = S;
+  el.querySelectorAll('canvas, .tags').forEach((x) => x.remove()); // left over from a failed try
+  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d');
+  canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', el.dataset.label);
+  el.prepend(canvas);
+
+  const scene = new THREE.Scene(), root = new THREE.Group();
+  scene.add(root);
+  scene.environment = S.env;
   const key = new THREE.DirectionalLight('#fff6ea', 2.1); key.position.set(4.5, 9, 6.5); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 26 });
@@ -266,9 +281,18 @@ export function mount(el, startValue) {
       l.line.setAttribute('x2', tx + lw / 2); l.line.setAttribute('y2', ty + lh / 2);
     }
   };
-  let raf = 0, ratio = Math.min(devicePixelRatio, 2), slow = 0;
-  const frame = (now) => {
-    raf = 0;
+  let raf = 0, ratio = Math.min(devicePixelRatio, 2), slow = 0, drawn = false;
+  const draw = () => {
+    if (S.lost || renderer.getContext().isContextLost()) return false;
+    const w = Math.max(1, Math.round(st.w * ratio)), h = Math.max(1, Math.round(st.h * ratio)), src = renderer.domElement;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (src.width !== w || src.height !== h) renderer.setSize(w, h, false);
+    renderer.render(scene, camera);
+    pen.clearRect(0, 0, w, h); pen.drawImage(src, 0, 0);
+    return true;
+  };
+  const frame = (now) => { raf = 0; try { paint(now); } catch (e) { console.warn('3D frame:', e.message); setTimeout(wake, 500); } };
+  const paint = (now) => {
     const dt = Math.min(0.05, (now - st.last) / 1000 || 0.016); st.last = now;
     if (!st.drag) {
       st.yaw += st.vy * dt; st.pitch += st.vp * dt;
@@ -281,7 +305,7 @@ export function mount(el, startValue) {
     const run = st.held ? 0 : dt;
     // on a machine that cannot keep up, trade sharpness for smoothness
     slow = run ? Math.max(0, slow + (dt > 0.03 ? 1 : -1)) : 0;
-    if (slow > 45 && ratio > 1) { slow = 0; ratio = Math.max(1, ratio - 0.35); renderer.setPixelRatio(ratio); renderer.setSize(st.w, st.h, false); }
+    if (slow > 45 && ratio > 1) { slow = 0; ratio = Math.max(1, ratio - 0.35); }
     for (const w of waters) { // steady flow, and the slow turnover behind a shut valve
       const u = w.uniforms, d = w.userData;
       u.uP.value += run * 1.9 * d.speed * d.flow; u.uE.value += run * 0.62 * (1 - d.flow);
@@ -291,13 +315,14 @@ export function mount(el, startValue) {
     const d = view.dist * st.fit;
     camera.position.set(Math.sin(st.yaw) * Math.cos(st.pitch) * d + view.x, Math.sin(st.pitch) * d + view.y, Math.cos(st.yaw) * Math.cos(st.pitch) * d + view.z);
     camera.lookAt(view.x, view.y, view.z);
-    renderer.render(scene, camera); placeTags();
+    drawn = draw(); placeTags();
+    if (!drawn) { setTimeout(wake, 250); return; } // context away for a moment: keep asking
     if (!st.held || st.drag || Math.abs(st.vy) + Math.abs(st.vp) > 0.004 || st.v !== st.vTo || xr.value !== st.x) wake();
   };
   function wake() { if (!raf && st.seen) raf = requestAnimationFrame(frame); }
   const size = () => {
     st.w = el.clientWidth; st.h = el.clientHeight; if (!st.w || !st.h) return;
-    renderer.setSize(st.w, st.h, false); camera.aspect = st.w / st.h; st.fit = Math.max(1, wide / camera.aspect); camera.updateProjectionMatrix(); wake();
+    camera.aspect = st.w / st.h; st.fit = Math.max(1, wide / camera.aspect); camera.updateProjectionMatrix(); wake();
   };
 
   canvas.addEventListener('pointerdown', (e) => { st.drag = [e.clientX, e.clientY]; st.vy = st.vp = 0; canvas.setPointerCapture(e.pointerId); el.classList.add('held'); wake(); });
@@ -316,7 +341,18 @@ export function mount(el, startValue) {
   });
   new ResizeObserver(size).observe(el);
   new IntersectionObserver(([e]) => { st.seen = e.isIntersecting; st.last = performance.now(); wake(); }).observe(el);
-  size(); el.classList.add('live');
+  size();
+  S.stages.add({ relight: (env) => { scene.environment = env; wake(); } });
+  // draw once now, and make sure there is a picture before calling it loaded
+  if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+  for (let i = 0; ; i++) {
+    st.last = performance.now(); paint(st.last);
+    const t = document.createElement('canvas'); t.width = t.height = 24; const x = t.getContext('2d', { willReadFrequently: true });
+    if (drawn) { x.drawImage(canvas, 0, 0, 24, 24); if (x.getImageData(0, 0, 24, 24).data.some((v, k) => k % 4 === 3 && v > 40)) break; }
+    if (i === 8) throw new Error('nothing was drawn');
+    await new Promise((r) => { setTimeout(r, 120); });
+  }
+  el.classList.add('live');
   return {
     held: st.held,
     set: (v) => { st.vTo = v; wake(); },

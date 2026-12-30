@@ -26,18 +26,22 @@ def offset_path(pts, r, d):
     return "".join(out)
 
 
+MASKS = [0]
+
+
 def pipe(pts, r=0, step=4, cls="", stroke=None, draw=None, n=5, pulse=True):
-    """Five parallel strokes. draw=(delay, seconds) makes them draw on play."""
+    """Five parallel strokes. draw=(delay, seconds) fills them on play, all five level, through a mask."""
     k = (n - 1) / 2
-    style = f' style="--dl:{draw[0]}s;--d:{draw[1]}s"' if draw else ""
     st = f' stroke="{stroke}"' if stroke else ""
-    c = (cls + (" draw" if draw else "")).strip()
-    ps = "".join(
-        f'<path{" pathLength=" + chr(34) + "1" + chr(34) if draw else ""} d="{offset_path(pts, r, (i - k) * step)}"/>'
-        for i in range(n))
-    out = f'<g class="{c}"{st}{style}>{ps}</g>'
-    if draw and pulse:  # beads that keep running once the pipe is full
-        out += f'<path class="pulse" style="--dl:{draw[0] + draw[1] * .85:.2f}s" d="{offset_path(pts, r, 0)}"/>'
+    ps = "".join(f'<path d="{offset_path(pts, r, (i - k) * step)}"/>' for i in range(n))
+    if not draw:
+        return f'<g class="{cls}"{st}>{ps}</g>'
+    MASKS[0] += 1
+    m, mid = f"m{MASKS[0]}", offset_path(pts, r, 0)
+    out = (f'<mask id="{m}" maskUnits="userSpaceOnUse" x="-20" y="-140" width="900" height="900"><g class="draw" style="--dl:{draw[0]}s;--d:{draw[1]}s">'
+           f'<path pathLength="1" d="{mid}" style="stroke:#fff;stroke-width:{step * (n - 1) + 6}"/></g></mask><g mask="url(#{m})"><g class="{cls}"{st}>{ps}</g></g>')
+    if pulse:  # beads that keep running once the pipe is full
+        out += f'<path class="pulse" style="--dl:{draw[0] + draw[1] * .85:.2f}s" d="{mid}"/>'
     return out
 
 

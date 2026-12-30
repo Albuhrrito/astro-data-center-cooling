@@ -78,33 +78,100 @@
     }, { threshold: 0.8 });
     $$('.word').forEach((w) => words.observe(w));
 
-    // the coolant line fills as you scroll
-    const lines = $$('.line');
-    let queued = false;
-    const fill = () => {
-      queued = false;
-      const front = innerHeight * 0.62;
-      for (const l of lines) {
-        const r = l.getBoundingClientRect();
-        if (r.bottom < -200 || r.top > innerHeight + 200) { l.style.setProperty('--y', r.top > 0 ? '0px' : r.height + 'px'); continue; }
-        const y = Math.max(0, Math.min(r.height, front - r.top));
-        l.style.setProperty('--y', y + 'px');
-        l.style.setProperty('--bead', y > 0 && y < r.height ? 1 : 0);
-      }
-    };
-    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(fill); } };
-    addEventListener('scroll', ask, { passive: true });
-    addEventListener('resize', ask);
-    fill();
+    runLine();
   }
 
-  /* ---------- 3D models: fetched only when one comes near ---------- */
-  const near = new IntersectionObserver((entries) => {
-    for (const { isIntersecting, target: box } of entries) {
-      if (!isIntersecting) continue;
-      near.unobserve(box);
-      const el = $('.stage', box), range = $('input', box), xray = $('.xray', box), hold = $('.hold', box);
-      import('./stage.js').then((m) => m.mount(el, range.value / 100)).then((s) => {
+  /* ---------- the coolant line ----------
+     The hero pipe, the map and every section are pieces of one path, listed here in the order the coolant
+     runs. A single front moves along it: scrolling sets where it should be, and each piece fills up to it. */
+  function runLine() {
+    const page = (x, y) => [x + scrollX, y + scrollY];
+    const vert = (el) => ({ el, y: () => { const r = el.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; }, len: () => el.getBoundingClientRect().height,
+      at: (p) => { const r = el.getBoundingClientRect(); return page(r.left + r.width / 2, r.top + r.height * p); } });
+    const flat = (el, right) => ({ el, flat: true, len: () => el.getBoundingClientRect().width, y: () => { const r = el.getBoundingClientRect(), m = r.top + r.height / 2 + scrollY; return [m, m]; },
+      at: (p) => { const r = el.getBoundingClientRect(); return page(right ? r.left + r.width * p : r.right - r.width * p, r.top + r.height / 2); } });
+    const bent = (el, path) => {
+      const at = (p) => { const q = path.getPointAtLength(path.getTotalLength() * p), m = path.ownerSVGElement.getScreenCTM(); return page(m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f); };
+      return { el, at, len: () => path.getTotalLength() * Math.abs(path.ownerSVGElement.getScreenCTM().d), y: () => [at(0)[1], at(1)[1]] };
+    };
+    const turn = (el) => bent(el, $$('.lit path', el)[2]);
+    const hero = $('.hero-fig'), heroPath = $('.draw path', hero);
+    const all = [bent(hero, heroPath), vert($('.map-head .pipe')), turn($('.turn.up'))];
+    $$('.row').forEach((r, i) => all.push(vert($('.pipe', r)), flat($('.strip', r), i % 2 === 1), turn($('.half, .down', r))));
+    all.push(vert($('.other .pipe')), ...$$('.line > .pipe').map(vert), vert($('.steps .pipe')));
+    // the mask path in the hero has no screen position of its own: measure the drawing instead
+    const box = $('svg', hero);
+    all[0].at = (p) => { const q = heroPath.getPointAtLength(heroPath.getTotalLength() * p), r = box.getBoundingClientRect(), k = r.width / 480; return page(r.left + q.x * k, r.top + q.y * k); };
+    all[0].len = () => heroPath.getTotalLength() * box.getBoundingClientRect().width / 480;
+
+    const bead = document.createElement('i');
+    bead.className = 'bead'; bead.setAttribute('aria-hidden', 'true');
+    document.body.append(bead);
+    const branches = $$('.branch');
+    let segs = [], knots = [], total = 0, first = 0, now = 0, raf = 0, last = 0;
+
+    const measure = () => {
+      const steps = $('.steps'); // the last riser starts exactly at the top of its section
+      steps.style.setProperty('--rise', steps.getBoundingClientRect().top - $('#contact').getBoundingClientRect().top + (getComputedStyle($('.elbow', steps)).display === 'none' ? steps.offsetHeight - 14 : 0) + 'px');
+      let s = 0;
+      segs = all.filter((g) => g.el.getClientRects().length).map((g) => { const L = g.len(), y = g.y(), o = { ...g, s0: s, L, y0: y[0], y1: y[1], p: -1 }; s += L; return o; }).filter((g) => g.L > 0);
+      total = s; first = segs[0].L;
+      // which scroll height lights which point: level rows get a short band of scroll to themselves
+      knots = [[-1e9, first]]; let f = segs[0].y1;
+      knots.push([f, first]);
+      segs.forEach((g, i) => {
+        if (!i) return;
+        const next = segs[i + 1], a = g.flat ? g.y0 - 55 : g.y0, b = g.flat ? g.y0 + 20 : next?.flat ? next.y0 - 55 : g.y1;
+        f = Math.max(f, a); knots.push([f, g.s0]); f = Math.max(f + 0.01, b); knots.push([f, g.s0 + g.L]);
+      });
+      for (const b of branches) {
+        const top = b.getBoundingClientRect().top + scrollY, g = segs.find((x) => !x.flat && x.el.matches('.line > .pipe') && x.y0 <= top && x.y1 >= top);
+        b.at = b.matches('.steps') || !g ? total - 1 : g.s0 + top - g.y0;
+      }
+      ask();
+    };
+    const goal = () => {
+      const y = scrollY + innerHeight * 0.62;
+      if (y >= knots.at(-1)[0] || scrollY + innerHeight >= document.documentElement.scrollHeight - 4) return total;
+      const i = knots.findIndex((k) => k[0] > y), [y0, s0] = knots[i - 1], [y1, s1] = knots[i];
+      return s0 + (s1 - s0) * (y - y0) / (y1 - y0);
+    };
+    const step = (t) => {
+      raf = 0;
+      const dt = Math.min(0.3, last ? (t - last) / 1000 : 0.016), to = goal(), gap = to - now, calm = now < first && to === first; last = t;
+      // the first run through the hero is unhurried, unless the visitor scrolls on; then the front keeps up
+      now = Math.abs(gap) < 0.6 ? to : now + (calm ? Math.min(gap, 520 * dt) : gap * (1 - Math.exp(-dt * 10)));
+      let here = segs[0];
+      for (const g of segs) {
+        const p = Math.min(1, Math.max(0, (now - g.s0) / g.L));
+        if (p !== g.p) { g.p = p; g.el.style.setProperty('--p', p.toFixed(4)); }
+        if (now >= g.s0) here = g;
+      }
+      const [x, y] = here.at(Math.min(1, (now - here.s0) / here.L));
+      bead.style.transform = `translate(${x}px,${y}px)`;
+      bead.hidden = now >= total;
+      for (const b of branches) b.classList.toggle('on', now >= b.at);
+      if (now !== to) ask(); else last = 0;
+    };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(step); };
+    addEventListener('scroll', ask, { passive: true });
+    let wait = 0;
+    new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(measure, 60); }).observe(document.body);
+    addEventListener('resize', measure);
+    measure();
+  }
+
+  /* ---------- 3D models ----------
+     Built one at a time so they never fight over the graphics card: whichever is near the screen first,
+     then the rest while the page is idle. A model that fails is tried again before the note is shown. */
+  const models = $$('.model'), queue = [];
+  let building = false;
+  const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+  async function build(box) {
+    const el = $('.stage', box), range = $('input', box), xray = $('.xray', box), hold = $('.hold', box);
+    for (let go = 1; go <= 3; go++) {
+      try {
+        const s = await (await import('./stage.js' + (go > 1 ? '?again=' + go : ''))).mount(el, range.value / 100);
         range.addEventListener('input', () => s.set(range.value / 100));
         s.set(range.value / 100);
         xray.addEventListener('click', () => {
@@ -116,14 +183,35 @@
         const say = () => { hold.textContent = held ? 'Play' : 'Pause'; };
         hold.addEventListener('click', () => { held = !held; s.hold(held); say(); });
         say();
-      }).catch((e) => {
-        console.warn('3D model not shown:', e.message);
-        el.classList.add('off');
-        $('.model-ctl', box).hidden = true;
-      });
+        return;
+      } catch (e) {
+        console.warn(`3D model, try ${go}:`, e.message);
+        if (e.name === 'NoWebGL') break;
+        await pause(600 * go);
+      }
     }
-  }, { rootMargin: '500px' });
-  $$('.model').forEach((b) => near.observe(b));
+    el.classList.add('off');
+    $('.model-ctl', box).hidden = true;
+  }
+  async function work() {
+    if (building) return;
+    building = true;
+    while (queue.length) { await build(queue.shift()); await pause(40); }
+    building = false;
+  }
+  const want = (box, now) => {
+    if (box.dataset.asked && !(now && queue.includes(box))) return;
+    if (queue.includes(box)) queue.splice(queue.indexOf(box), 1);
+    box.dataset.asked = 1;
+    if (now) queue.unshift(box); else queue.push(box);
+    work();
+  };
+  const near = new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) if (isIntersecting) { near.unobserve(target); want(target, true); }
+  }, { rootMargin: '700px' });
+  models.forEach((b) => near.observe(b));
+  const rest = () => (window.requestIdleCallback || setTimeout)(() => models.forEach((b) => want(b)));
+  if (document.readyState === 'complete') setTimeout(rest, 1500); else addEventListener('load', () => setTimeout(rest, 1500));
 
   /* ---------- tests: point at one, see where it happens ---------- */
   for (const bench of $$('.bench')) {
