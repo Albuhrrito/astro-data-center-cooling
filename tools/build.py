@@ -1,4 +1,4 @@
-"""Builds index.html. Plain Python, nothing to install:
+"""Builds index.html and why-astro.html. Plain Python, nothing to install:
   python tools/build.py
 Words and numbers are in this file, drawings in figs.py, spec data in specs.json (from make_specs.py).
 """
@@ -417,11 +417,10 @@ def space():
 
 # ------------------------------------------------------------------ the page
 BASE = "https://albuhrrito.github.io/astro-data-center-cooling/"
-MAIN = "https://www.astrotestlab.com/"
+MAIN = "https://astrotestlab.com/"
 DESC = "ASTRO is a Los Angeles test lab for space and data center hardware. Send us your data center cooling sample, and we’ll help you get it ready for your customer."
 HEAD_JS = "(d=>{d.className=matchMedia('(prefers-reduced-motion: reduce)').matches?'js':'js motion';try{if(localStorage.theme==='light')d.dataset.theme='light'}catch{}})(document.documentElement)"
 MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.8 8.8 0 0 1 9.4 3.5a8.8 8.8 0 1 0 11.1 11.1z"/></svg>'
-nav = "".join(f'<a href="#{c["id"]}" style="--c:var(--{c["c"]})">{e(c["nav"])}</a>' for c in CH) + '<a href="#all-specs">All specs</a><a href="#space">Why ASTRO</a>'
 opts = "".join(f"<option>{e(c['part'])}</option>" for c in CH) + "<option>Something else</option>"
 
 # each file's address carries a fingerprint of its contents, so a browser can never pair this page with an old copy
@@ -432,21 +431,22 @@ def v(name):
 
 IMPORTS = json.dumps({"imports": {f"./{n}": f"./{v(n)}" for n in ("js/stage.js", "js/models.js", "js/vendor/three.min.js")}})
 
-page = f'''<!DOCTYPE html>
+def head(title, desc, url, share, extra=""):
+    return f'''<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ASTRO Data Center Cooling Catalog 2027</title>
-  <meta name="description" content="{DESC}">
+  <title>{title}</title>
+  <meta name="description" content="{desc}">
   <!-- Hidden from search engines until ASTRO approves the site. Remove this line in tools/build.py to make it searchable. -->
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0F232C">
-  <link rel="canonical" href="{BASE}">
+  <link rel="canonical" href="{url}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Chill. ASTRO Data Center Cooling Catalog 2027">
-  <meta property="og:description" content="{DESC}">
-  <meta property="og:url" content="{BASE}">
+  <meta property="og:title" content="{share}">
+  <meta property="og:description" content="{desc}">
+  <meta property="og:url" content="{url}">
   <meta property="og:image" content="{BASE}img/share.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -455,20 +455,52 @@ page = f'''<!DOCTYPE html>
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{v("css/site.css")}">
   <script>{HEAD_JS}</script>
-  <script type="importmap">{IMPORTS}</script>
-  <script src="{v("js/site.js")}" defer></script>
+{extra}  <script src="{v("js/site.js")}" defer></script>
 </head>
-<body>
-  <a class="skip" href="#main">Skip to content</a>
+'''
+
+
+# header and footer, the same on both pages. home is "" on the catalog and "./" elsewhere
+def top(home):
+    parts = "".join(f'<li><a href="{home}#{c["id"]}" style="--c:var(--{c["c"]})">{e(c["nav"])}</a></li>' for c in CH)
+    here = ' aria-current="page"' if home else ""
+    return f'''  <a class="skip" href="#main">Skip to content</a>
   <header class="top">
     <div class="wrap">
       <a class="logo" href="{MAIN}" aria-label="ASTRO main site"><img src="img/astro-wordmark-black.svg" alt="ASTRO" width="560" height="132"></a>
-      <nav class="nav" aria-label="Chapters">{nav}</nav>
-      <details class="menu"><summary>Find a part</summary><nav aria-label="Chapters, menu">{nav}</nav></details>
       <button class="theme" type="button" role="switch" aria-checked="true" aria-label="Dark mode" title="Dark mode" hidden>{MOON}<i></i></button>
-      <a class="btn btn-s" href="#contact">Contact</a>
+      <a class="btn btn-s" href="{home}#contact">Contact</a>
+      <details class="menu">
+        <summary><i class="bars" aria-hidden="true"></i>Menu</summary>
+        <nav aria-label="Site">
+          <ul class="menu-parts">{parts}</ul>
+          <ul>
+            <li><a href="{home}#all-specs">All specs</a></li>
+            <li><a href="{home}#space">Tested for space</a></li>
+            <li><a href="why-astro.html"{here}>Why ASTRO</a></li>
+          </ul>
+          <a class="menu-main" href="{MAIN}">astrotestlab.com <span>ASTRO’s main site</span></a>
+        </nav>
+      </details>
     </div>
-  </header>
+  </header>'''
+
+
+def foot(home, contact):
+    return f'''  <footer class="foot">
+    <div class="wrap">
+      <a href="{MAIN}" aria-label="ASTRO main site"><img src="img/astro-mark-black.svg" alt="ASTRO" width="339" height="348" loading="lazy"></a>
+      <p>ISO/IEC 17025 accredited. AS9100 and ISO 9001 certified.<br><a class="lnk" href="{(home or "./") if home else "why-astro.html"}">{"Data center cooling catalog" if home else "Why ASTRO"}</a></p>
+      <p><a class="lnk" href="mailto:{MAIL}">{MAIL}</a><br><a class="lnk" href="{MAIN}">astrotestlab.com</a></p>
+    </div>
+  </footer>
+  <nav class="callbar" aria-label="Contact"><a class="btn" href="{contact}">Talk to an engineer</a></nav>
+'''
+
+
+page = head("ASTRO Data Center Cooling Catalog 2027", DESC, BASE, "Chill. ASTRO Data Center Cooling Catalog 2027",
+            f'  <script type="importmap">{IMPORTS}</script>\n') + f'''<body>
+{top("")}
 
   <main id="main">
     <section class="hero" id="top">
@@ -488,7 +520,6 @@ page = f'''<!DOCTYPE html>
     <section class="map" id="parts" aria-labelledby="parts-h">
       <div class="wrap">
         <div class="map-head">{PIPE}
-          <p class="intro">ASTRO is a Los Angeles engineering company that qualifies materials, processes and parts, whether additively manufactured, cast, forged, machined or joined, for data center, aerospace, space, nuclear, energy, EV and robotic applications. We test to the governing standard or your own procedure, report in your format and keep every specimen traceable.</p>
           <p class="over">Making AI Cool</p>
           <h2 id="parts-h">From the chip to the rack.</h2>
           <p class="big">Test plans built from OCP specs</p>
@@ -551,7 +582,7 @@ page = f'''<!DOCTYPE html>
     <section class="sec space" id="space" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="space-h">
       <div class="wrap line">{PIPE}
         <h2 id="space-h">Tested for space.</h2>
-        <p class="big">Rockets and AI racks ask the same things of a part.</p>
+        <p class="big">Rockets and AI racks ask the same things of a part. <a class="lnk" href="why-astro.html">See why ASTRO</a></p>
 {space()}
       </div>
     </section>
@@ -588,18 +619,72 @@ page = f'''<!DOCTYPE html>
     </section>
   </main>
 
-  <footer class="foot">
-    <div class="wrap">
-      <a href="{MAIN}" aria-label="ASTRO main site"><img src="img/astro-mark-black.svg" alt="ASTRO" width="339" height="348" loading="lazy"></a>
-      <p>ISO/IEC 17025 accredited. AS9100 and ISO 9001 certified.</p>
-      <p><a class="lnk" href="mailto:{MAIL}">{MAIL}</a><br><a class="lnk" href="{MAIN}">www.astrotestlab.com</a></p>
-    </div>
-  </footer>
-  <nav class="callbar" aria-label="Contact"><a class="btn" href="#contact">Talk to an engineer</a></nav>
+{foot("", "#contact")}
 </body>
 </html>
 '''
-(ROOT / "index.html").write_text(page, encoding="utf-8", newline="\n")
-ids = re.findall(r' id="([^"]+)"', page)
-print("index.html", len(page.encode()) // 1024, "KB, duplicate ids:", {x for x in ids if ids.count(x) > 1} or "none",
-      "| broken links:", [h for h in set(re.findall(r'href="#([^"]+)"', page)) if h not in ids] or "none")
+# ------------------------------------------------------------------ why ASTRO. Facts are from astrotestlab.com/why-astro
+INTRO = "ASTRO is a Los Angeles engineering company that qualifies materials, processes and parts, whether additively manufactured, cast, forged, machined or joined, for data center, aerospace, space, nuclear, energy, EV and robotic applications. We test to the governing standard or your own procedure, report in your format and keep every specimen traceable."
+CAMPUS = [("Testing laboratory", "Mechanical, metallurgical and powder testing, thermal cycling and conditioning."),
+          ("3D printing house", "Polymer, carbon fiber, ceramic and metal printing."),
+          ("CNC machine shop", "Specimen machining, wire EDM, finishing, and custom rigs and fixtures.")]
+CHAIN = ["Build", "Machined specimen", "Fracture", "Micrograph", "Signed report"]
+STANDARDS = [("ISO/IEC 17025", "accredited"), ("AS9100 and ISO 9001", "certified"), ("ASTM F42", "committee member, additive manufacturing"),
+             ("ASTM F50", "committee member, AI in manufacturing")]
+MORE = [("testing-services", "Testing services", "Mechanical, metallurgical and powder tests, by method."), ("deployable-lab", "Deployable Lab", "Qualification equipment and methods, in your own facility."),
+        ("quick-turn-am", "Quick turn printing", "Printed parts in polymer, composite, ceramic and metal."), ("why-astro", "More about ASTRO", "The full story of the lab and the team.")]
+
+
+def section(sid, frm, c, title, body, cls=""):
+    return f'''
+    <section class="sec {cls}" id="{sid}" style="--c:var(--{c});--from:var(--{frm})" aria-labelledby="{sid}-h">
+      <div class="wrap line">{PIPE}
+        <h2 id="{sid}-h">{title}</h2>
+{body}
+      </div>
+    </section>'''
+
+
+facts = lambda rows: "".join(f"<li><strong>{e(a)}</strong> <span>{e(b)}</span></li>" for a, b in rows)
+chain = "".join(f'<li{" class=end" if i == len(CHAIN) - 1 else ""}>{e(s)}</li>' for i, s in enumerate(CHAIN))
+more = "".join(f'<li><a href="{MAIN}{u}"><strong>{e(a)}</strong> <span>{e(b)}</span></a></li>' for u, a, b in MORE)
+why = head("Why ASTRO | Data Center Cooling", "Who tests your data center hardware: one Los Angeles campus that builds, machines, breaks and reports.", BASE + "why-astro.html", "Why ASTRO") + f'''<body class="about">
+{top("./")}
+
+  <main id="main">
+    <section class="sec" id="about" style="--c:var(--copper);--from:var(--hot)" aria-labelledby="about-h">
+      <div class="wrap line">{PIPE}
+        <h1 id="about-h">Why ASTRO</h1>
+        <p class="intro">{INTRO}</p>
+        <p class="acts"><a class="btn" href="{MAIN}">Visit astrotestlab.com</a> <a class="lnk" href="./#contact">Talk to an engineer</a></p>
+      </div>
+    </section>
+{section("campus", "copper", "plum", "One campus, start to finish.", f"""        <p class="big">Three shops share 20,000 square feet in Los Angeles.</p>
+        <ul class="facts three">{facts(CAMPUS)}</ul>
+        <h3>One unbroken chain of custody</h3>
+        <div class="branch steps chain">
+          <svg class="elbow" viewBox="0 0 55 55" aria-hidden="true">{arcs("branch")}</svg>
+          <ol class="prods" aria-label="One sample, from build to report">{chain}</ol>
+        </div>""")}
+{section("rigs", "plum", "blue", "Test rigs built here.", """        <p class="big">When a standard fixture doesn’t exist, we design and build it in our own shop. You get the test your hardware needs, not the nearest one in a catalog.</p>""")}
+{section("standards", "blue", "steel", "Held to the standard.", f"""        <p class="big">We test to ASTM, ISO, NASA, ECSS and customer specs. For data centers, we build <a class="lnk" href="./#all-specs">test plans from OCP specs</a>.</p>
+        <ul class="facts">{facts(STANDARDS)}</ul>""")}
+{section("more", "steel", "steel", "Cooling is one part of ASTRO.", f"""        <p class="big">The rest is on our main site, <a class="lnk" href="{MAIN}">astrotestlab.com</a>.</p>
+        <ul class="facts">{more}</ul>
+        <p class="acts"><a class="btn" href="./#contact">Talk to an engineer</a> <a class="lnk" href="./">Back to the cooling catalog</a></p>""", "more")}
+  </main>
+
+{foot("./", "./#contact")}</body>
+</html>
+'''
+
+built = {"index.html": page, "why-astro.html": why}
+ids = {n: re.findall(r' id="([^"]+)"', h) for n, h in built.items()}
+for n, h in built.items():
+    (ROOT / n).write_text(h, encoding="utf-8", newline="\n")
+    bad = []
+    for path, anchor in set(re.findall(r'href="(\./|why-astro\.html)?(?:#([^"]+))?"', h)):
+        to = {"": n, "./": "index.html"}.get(path, path)
+        if anchor and anchor not in ids[to]:
+            bad.append(path + "#" + anchor)
+    print(n, len(h.encode()) // 1024, "KB, duplicate ids:", {x for x in ids[n] if ids[n].count(x) > 1} or "none", "| broken links:", bad or "none")

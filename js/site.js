@@ -34,6 +34,7 @@
   /* ---------- menus ---------- */
   for (const menu of $$('.menu')) {
     menu.addEventListener('click', (e) => { if (e.target.closest('a')) menu.open = false; });
+    menu.addEventListener('focusout', (e) => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false; });
     menu.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && menu.open) { menu.open = false; $('summary', menu).focus(); }
     });
@@ -95,14 +96,16 @@
       return { el, at, len: () => path.getTotalLength() * Math.abs(path.ownerSVGElement.getScreenCTM().d), y: () => [at(0)[1], at(1)[1]] };
     };
     const turn = (el) => bent(el, $$('.lit path', el)[2]);
-    const hero = $('.hero-fig'), heroPath = $('.draw path', hero);
-    const all = [bent(hero, heroPath), vert($('.map-head .pipe')), turn($('.turn.up'))];
+    const hero = $('.hero-fig'), heroPath = hero && $('.draw path', hero);
+    const all = hero ? [bent(hero, heroPath), vert($('.map-head .pipe')), turn($('.turn.up'))] : [];
     $$('.row').forEach((r, i) => all.push(vert($('.pipe', r)), flat($('.strip', r), i % 2 === 1), turn($('.half, .down', r))));
-    all.push(vert($('.other .pipe')), ...$$('.line > .pipe').map(vert), vert($('.steps .pipe')));
+    all.push(...$$('.other .pipe, .line > .pipe, .steps .pipe').map(vert));
     // the mask path in the hero has no screen position of its own: measure the drawing instead
-    const box = $('svg', hero);
-    all[0].at = (p) => { const q = heroPath.getPointAtLength(heroPath.getTotalLength() * p), r = box.getBoundingClientRect(), k = r.width / 480; return page(r.left + q.x * k, r.top + q.y * k); };
-    all[0].len = () => heroPath.getTotalLength() * box.getBoundingClientRect().width / 480;
+    if (hero) {
+      const box = $('svg', hero);
+      all[0].at = (p) => { const q = heroPath.getPointAtLength(heroPath.getTotalLength() * p), r = box.getBoundingClientRect(), k = r.width / 480; return page(r.left + q.x * k, r.top + q.y * k); };
+      all[0].len = () => heroPath.getTotalLength() * box.getBoundingClientRect().width / 480;
+    }
 
     const bead = document.createElement('i');
     bead.className = 'bead'; bead.setAttribute('aria-hidden', 'true');
@@ -111,23 +114,23 @@
     let segs = [], knots = [], total = 0, first = 0, now = 0, raf = 0, last = 0;
 
     const measure = () => {
-      const steps = $('.steps'); // the last riser starts exactly at the top of its section
-      steps.style.setProperty('--rise', steps.getBoundingClientRect().top - $('#contact').getBoundingClientRect().top + (getComputedStyle($('.elbow', steps)).display === 'none' ? steps.offsetHeight - 14 : 0) + 'px');
+      const steps = $('.contact .steps'); // the last riser starts exactly at the top of its section
+      if (steps) steps.style.setProperty('--rise', steps.getBoundingClientRect().top - $('#contact').getBoundingClientRect().top + (getComputedStyle($('.elbow', steps)).display === 'none' ? steps.offsetHeight - 14 : 0) + 'px');
       let s = 0;
       segs = all.filter((g) => g.el.getClientRects().length).map((g) => { const L = g.len(), y = g.y(), o = { ...g, s0: s, L, y0: y[0], y1: y[1], p: -1 }; s += L; return o; }).filter((g) => g.L > 0);
-      total = s; first = segs[0].L;
+      total = s; first = hero ? segs[0].L : 0;
       // which scroll height lights which point: level rows get a short band of scroll to themselves
-      knots = [[-1e9, first]]; let f = segs[0].y1;
+      knots = [[-1e9, first]]; let f = hero ? segs[0].y1 : segs[0].y0;
       knots.push([f, first]);
       segs.forEach((g, i) => {
-        if (!i) return;
+        if (!i && hero) return;
         const next = segs[i + 1], a = g.flat ? g.y0 - 55 : g.y0, b = g.flat ? g.y0 + 20 : next?.flat ? next.y0 - 55 : g.y1;
         f = Math.max(f, a); knots.push([f, g.s0]); f = Math.max(f + 0.01, b); knots.push([f, g.s0 + g.L]);
       });
-      const joinY = joinTimeline();
+      const joinY = $('.time') ? joinTimeline() : 0;
       for (const b of branches) {
         const top = (b.matches('.time') ? joinY : b.getBoundingClientRect().top) + scrollY, g = segs.find((x) => !x.flat && x.el.matches('.line > .pipe') && x.y0 <= top && x.y1 >= top);
-        b.at = b.matches('.steps') || !g ? total - 1 : g.s0 + top - g.y0;
+        b.at = b.matches('.contact .steps') || !g ? total - 1 : g.s0 + top - g.y0;
       }
       ask();
     };
@@ -175,7 +178,7 @@
     join.innerHTML = `<g class="unlit">${d}</g><g class="lit">${d}</g>`;
     return cy;
   }
-  if (!motion) { joinTimeline(); addEventListener('resize', joinTimeline); }
+  if (!motion && $('.time')) { joinTimeline(); addEventListener('resize', joinTimeline); }
 
   /* ---------- 3D models ----------
      Built one at a time so they never fight over the graphics card: whichever is near the screen first,
@@ -248,7 +251,7 @@
   }
 
   /* ---------- mark the current chapter ---------- */
-  const links = $$('.nav a');
+  const links = $$('.menu a[href^="#"]');
   if (links.length) {
     const spy = new IntersectionObserver((entries) => {
       for (const { isIntersecting, target } of entries) {
@@ -412,9 +415,14 @@
     layout();
   }
 
+  /* ---------- phone contact bar: step aside when the form is on screen ---------- */
+  const bar = $('.callbar');
+  if ($('#contact')) new IntersectionObserver(([e]) => bar.classList.toggle('away', e.isIntersecting), { rootMargin: '0px 0px -80px' }).observe($('#contact'));
+
   /* ---------- contact ---------- */
   const MAIL = 'sales@astrotestlab.com';
   const form = $('#form');
+  if (!form) return;
   const f = form.elements;
   const status = $('#status');
   // links around the page carry their part type into the form
@@ -483,7 +491,4 @@
     setTimeout(() => { copyMail.textContent = 'Copy address'; }, 3000);
   });
 
-  /* ---------- phone contact bar: step aside when the form is on screen ---------- */
-  const bar = $('.callbar');
-  new IntersectionObserver(([e]) => bar.classList.toggle('away', e.isIntersecting), { rootMargin: '0px 0px -80px' }).observe($('#contact'));
 })();

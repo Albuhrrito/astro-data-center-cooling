@@ -19,20 +19,30 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/site.css?v=1af6f44849">
+  <link rel="stylesheet" href="css/site.css?v=41a2baedf4">
   <script>(d=>{d.className=matchMedia('(prefers-reduced-motion: reduce)').matches?'js':'js motion';try{if(localStorage.theme==='light')d.dataset.theme='light'}catch{}})(document.documentElement)</script>
   <script type="importmap">{"imports": {"./js/stage.js": "./js/stage.js?v=5639ec0e8e", "./js/models.js": "./js/models.js?v=bd7830f573", "./js/vendor/three.min.js": "./js/vendor/three.min.js?v=5c67c718f2"}}</script>
-  <script src="js/site.js?v=be52058a19" defer></script>
+  <script src="js/site.js?v=f94fdc058a" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="top">
     <div class="wrap">
-      <a class="logo" href="https://www.astrotestlab.com/" aria-label="ASTRO main site"><img src="img/astro-wordmark-black.svg" alt="ASTRO" width="560" height="132"></a>
-      <nav class="nav" aria-label="Chapters"><a href="#cold-plates" style="--c:var(--copper)">Cold plates</a><a href="#quick-disconnects" style="--c:var(--plum)">Quick disconnects</a><a href="#coolant-distribution" style="--c:var(--blue)">CDUs</a><a href="#power" style="--c:var(--brass)">Power Connectors</a><a href="#racks" style="--c:var(--steel)">Racks</a><a href="#all-specs">All specs</a><a href="#space">Why ASTRO</a></nav>
-      <details class="menu"><summary>Find a part</summary><nav aria-label="Chapters, menu"><a href="#cold-plates" style="--c:var(--copper)">Cold plates</a><a href="#quick-disconnects" style="--c:var(--plum)">Quick disconnects</a><a href="#coolant-distribution" style="--c:var(--blue)">CDUs</a><a href="#power" style="--c:var(--brass)">Power Connectors</a><a href="#racks" style="--c:var(--steel)">Racks</a><a href="#all-specs">All specs</a><a href="#space">Why ASTRO</a></nav></details>
+      <a class="logo" href="https://astrotestlab.com/" aria-label="ASTRO main site"><img src="img/astro-wordmark-black.svg" alt="ASTRO" width="560" height="132"></a>
       <button class="theme" type="button" role="switch" aria-checked="true" aria-label="Dark mode" title="Dark mode" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.8 8.8 0 0 1 9.4 3.5a8.8 8.8 0 1 0 11.1 11.1z"/></svg><i></i></button>
       <a class="btn btn-s" href="#contact">Contact</a>
+      <details class="menu">
+        <summary><i class="bars" aria-hidden="true"></i>Menu</summary>
+        <nav aria-label="Site">
+          <ul class="menu-parts"><li><a href="#cold-plates" style="--c:var(--copper)">Cold plates</a></li><li><a href="#quick-disconnects" style="--c:var(--plum)">Quick disconnects</a></li><li><a href="#coolant-distribution" style="--c:var(--blue)">CDUs</a></li><li><a href="#power" style="--c:var(--brass)">Power Connectors</a></li><li><a href="#racks" style="--c:var(--steel)">Racks</a></li></ul>
+          <ul>
+            <li><a href="#all-specs">All specs</a></li>
+            <li><a href="#space">Tested for space</a></li>
+            <li><a href="why-astro.html">Why ASTRO</a></li>
+          </ul>
+          <a class="menu-main" href="https://astrotestlab.com/">astrotestlab.com <span>ASTRO’s main site</span></a>
+        </nav>
+      </details>
     </div>
   </header>
 
@@ -66,7 +76,6 @@
     <section class="map" id="parts" aria-labelledby="parts-h">
       <div class="wrap">
         <div class="map-head"><i class="pipe" aria-hidden="true"></i>
-          <p class="intro">ASTRO is a Los Angeles engineering company that qualifies materials, processes and parts, whether additively manufactured, cast, forged, machined or joined, for data center, aerospace, space, nuclear, energy, EV and robotic applications. We test to the governing standard or your own procedure, report in your format and keep every specimen traceable.</p>
           <p class="over">Making AI Cool</p>
           <h2 id="parts-h">From the chip to the rack.</h2>
           <p class="big">Test plans built from OCP specs</p>
@@ -859,7 +868,7 @@
     <section class="sec space" id="space" style="--c:var(--steel);--from:var(--steel)" aria-labelledby="space-h">
       <div class="wrap line"><i class="pipe" aria-hidden="true"></i>
         <h2 id="space-h">Tested for space.</h2>
-        <p class="big">Rockets and AI racks ask the same things of a part.</p>
+        <p class="big">Rockets and AI racks ask the same things of a part. <a class="lnk" href="why-astro.html">See why ASTRO</a></p>
         <div class="chooser" hidden>
           <label for="pick-part">Choose a part from the rack</label>
           <select id="pick-part"><option value="a0">Cold plates</option><option value="a1">Rack manifolds</option><option value="a2">Blind-mate manifolds</option><option value="a3">Hoses and couplings</option><option value="a4">Quick disconnects</option><option value="a5">Mini quick disconnects</option><option value="a6">Large quick connectors</option><option value="a7">Blind-mate connectors</option><option value="a8">Coolant pumps</option><option value="a9">CDU piping</option><option value="a10">Reservoirs</option><option value="a11">Rear door heat exchangers</option><option value="a12">Immersion-cooled parts</option><option value="a13">Power connectors</option><option value="a14">Liquid cooled busbars</option><option value="a15">Power cables</option><option value="a16">Rack frames</option><option value="a17">Server trays</option><option value="a18">Casters</option><option value="a19">Brackets and latches</option></select>
@@ -968,11 +977,12 @@
 
   <footer class="foot">
     <div class="wrap">
-      <a href="https://www.astrotestlab.com/" aria-label="ASTRO main site"><img src="img/astro-mark-black.svg" alt="ASTRO" width="339" height="348" loading="lazy"></a>
-      <p>ISO/IEC 17025 accredited. AS9100 and ISO 9001 certified.</p>
-      <p><a class="lnk" href="mailto:sales@astrotestlab.com">sales@astrotestlab.com</a><br><a class="lnk" href="https://www.astrotestlab.com/">www.astrotestlab.com</a></p>
+      <a href="https://astrotestlab.com/" aria-label="ASTRO main site"><img src="img/astro-mark-black.svg" alt="ASTRO" width="339" height="348" loading="lazy"></a>
+      <p>ISO/IEC 17025 accredited. AS9100 and ISO 9001 certified.<br><a class="lnk" href="why-astro.html">Why ASTRO</a></p>
+      <p><a class="lnk" href="mailto:sales@astrotestlab.com">sales@astrotestlab.com</a><br><a class="lnk" href="https://astrotestlab.com/">astrotestlab.com</a></p>
     </div>
   </footer>
   <nav class="callbar" aria-label="Contact"><a class="btn" href="#contact">Talk to an engineer</a></nav>
+
 </body>
 </html>
