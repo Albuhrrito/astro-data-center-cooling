@@ -325,8 +325,8 @@ def timeline():
             d += f"L{cx} {f(y+o)}A{f(r)} {f(r)} 0 1 0 {f(cx-.1)} {f(y+o)}"
         d += f"L700 {f(y+o)}"
         b.append(f'<path d="{d}"/>')
-    out = ['<g class="tl-a">' + "".join(b) + "</g>"]
-    out.append(pipe([(700, y), (960, y)], 0, 4, "tl-b"))
+    strokes = '<g class="tl-a">' + "".join(b) + "</g>" + pipe([(700, y), (960, y)], 0, 4, "tl-b")
+    out = [f'<g class="bed">{strokes}</g><g class="fill">{strokes}</g>']  # grey, and lit on top
     for i in range(5):
         out.append(f'<circle class="stop" cx="{100+i*125}" cy="{y-2*R}" r="8"/>')
     out.append(f'<circle class="stop" cx="700" cy="{y}" r="8"/><circle class="stop end" cx="972" cy="{y}" r="11"/>')

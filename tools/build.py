@@ -499,7 +499,7 @@ page = f'''<!DOCTYPE html>
           <p>in unfilled orders at two of the world’s largest makers of data center power and cooling equipment.</p>
           <p class="src">Orders: company filings, 2025 and 2026, include some building cooling.</p>
         </div>
-        <figure class="time fig">
+        <figure class="time"><svg class="join" aria-hidden="true"></svg>
           <figcaption><h3>Where the time goes</h3></figcaption>
 {figs.timeline()}
           <div class="time-keys">

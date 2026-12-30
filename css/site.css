@@ -327,6 +327,14 @@ h4, .name { font-size: 1.1875rem; font-stretch: 100%; letter-spacing: 0; font-we
 .pt.on > g { transform: scale(1.5); }
 .fig.pick .pt:not(.on) { opacity: .4; }
 
+.time { position: relative; }
+.time .join { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; overflow: visible; fill: none; --p: clamp(0, var(--b) * 9, 1); }
+.time .join .lit { stroke: var(--steel); }
+.time .bed path { stroke: var(--idle) !important; }
+.time .bed .tl-b { stroke: var(--idle); }
+.time .fill { clip-path: inset(-10% calc((1 - clamp(0, (var(--b) - .11) * 1.13, 1)) * 100%) -10% 0); }
+.motion .time { --b: 0; transition: --b .4s ease-out; }
+.motion .time.on { --b: 1; transition: --b 2.6s cubic-bezier(.3, .1, .4, 1); }
 .time .tl-a path { stroke: var(--steel); stroke-width: 1.9; }
 .time .tl-b { stroke: var(--steel); stroke-width: 1.9; }
 .time svg .stop { fill: var(--surface); stroke: var(--ink); stroke-width: 4; }
@@ -509,8 +517,6 @@ aside .btn { margin-top: 14px; }
 .motion .links { clip-path: inset(0 100% 0 0); }
 .motion .web.play .links { clip-path: inset(0); transition: clip-path .9s ease-out; }
 .motion .web.play .rt { transition-delay: .7s; }
-.motion .time svg { clip-path: inset(-20% 100% -20% 0); }
-.motion .time.play svg { clip-path: inset(-20% -2% -20% 0); transition: clip-path 2.4s cubic-bezier(.4, 0, .4, 1); }
 @keyframes grow { from { transform: scaleX(0); } }
 @keyframes pop { from { transform: scale(0); } }
 

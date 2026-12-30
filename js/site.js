@@ -107,7 +107,7 @@
     const bead = document.createElement('i');
     bead.className = 'bead'; bead.setAttribute('aria-hidden', 'true');
     document.body.append(bead);
-    const branches = $$('.branch');
+    const branches = $$('.branch, .time');
     let segs = [], knots = [], total = 0, first = 0, now = 0, raf = 0, last = 0;
 
     const measure = () => {
@@ -124,8 +124,9 @@
         const next = segs[i + 1], a = g.flat ? g.y0 - 55 : g.y0, b = g.flat ? g.y0 + 20 : next?.flat ? next.y0 - 55 : g.y1;
         f = Math.max(f, a); knots.push([f, g.s0]); f = Math.max(f + 0.01, b); knots.push([f, g.s0 + g.L]);
       });
+      const joinY = joinTimeline();
       for (const b of branches) {
-        const top = b.getBoundingClientRect().top + scrollY, g = segs.find((x) => !x.flat && x.el.matches('.line > .pipe') && x.y0 <= top && x.y1 >= top);
+        const top = (b.matches('.time') ? joinY : b.getBoundingClientRect().top) + scrollY, g = segs.find((x) => !x.flat && x.el.matches('.line > .pipe') && x.y0 <= top && x.y1 >= top);
         b.at = b.matches('.steps') || !g ? total - 1 : g.s0 + top - g.y0;
       }
       ask();
@@ -160,6 +161,21 @@
     addEventListener('resize', measure);
     measure();
   }
+
+  /* the timeline branches off the main line: five strokes that leave the line and meet its strokes exactly, at any size */
+  function joinTimeline() {
+    const time = $('.time'), join = $('.join', time), art = $('svg:not(.join)', time), box = time.getBoundingClientRect(), a = art.getBoundingClientRect(), p = $('.why .pipe').getBoundingClientRect();
+    const k = a.width / 1010, y = a.top + 150 * k, mid = p.left + p.width / 2, r = Math.min(44, (a.left - mid) * 0.8), cx = mid + r, cy = y - r;
+    const sw = p.width > 20 ? 2 : 1.5, gap = (p.width - sw) / 4;
+    const d = [0, 1, 2, 3, 4].map((i) => {
+      const x = p.left + sw / 2 + gap * i, ty = y + (2 - i) * 4 * k;
+      return `<path pathLength="1" d="M${x - box.left} ${cy - box.top}A${cx - x} ${ty - cy} 0 0 0 ${cx - box.left} ${ty - box.top}H${a.left - box.left + 1}"/>`;
+    }).join('');
+    join.style.strokeWidth = Math.max(1, 1.9 * k);
+    join.innerHTML = `<g class="unlit">${d}</g><g class="lit">${d}</g>`;
+    return cy;
+  }
+  if (!motion) { joinTimeline(); addEventListener('resize', joinTimeline); }
 
   /* ---------- 3D models ----------
      Built one at a time so they never fight over the graphics card: whichever is near the screen first,
