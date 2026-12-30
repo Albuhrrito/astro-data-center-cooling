@@ -42,7 +42,7 @@ CH = [
                 ("bmqc", "Blind-mate connector, BMQC", "Joins by itself on Open Rack V3.", ("266 N", "maximum join force"), ("150 psig", "held for 3 minutes"), "OCP ORV3 BMQC, 2024")],
          terms="UQD stands for universal quick disconnect. Blind-mate means the two halves find each other without anyone guiding them by hand.",
          ask="Testing a quick disconnect?", part="Quick disconnects"),
-    dict(id="coolant-distribution", c="blue", nav="Coolant", name="Coolant distribution", word="Relentless.",
+    dict(id="coolant-distribution", c="blue", nav="CDUs", name="Coolant distribution", word="Relentless.",
          sub=["The pumps, tanks and pipes that run day and night.", "We push them until we know what gives first."],
          lead=["One coolant distribution unit (CDU) can feed many racks.", "We prove every joint first, then the whole unit."],
          fig=figs.loop,
@@ -57,7 +57,7 @@ CH = [
                 ("immersion", "Immersion-cooled parts", "Cables and seals that live in cooling fluid.", ("14 days", "soaked at 80°C"), ("48 hours", "in boiling fluid"), "OCP Immersion v1.5.0")],
          terms="Water hammer is a sudden pressure spike, like the bang when a valve snaps shut. Approach temperature is the gap between the coolant leaving the CDU and the building water coming in.",
          ask="Testing a CDU, pump, tank or pipe?", part="Coolant distribution"),
-    dict(id="power", c="brass", nav="Power", name="Power", word="Energized.",
+    dict(id="power", c="brass", nav="Power Connectors", name="Power", word="Energized.",
          sub=["2,000 amps, kept cool.", "We test the connectors and cables that power an AI rack."],
          lead=["A lot of current runs between the wall and the servers.", "We test every joint, because that's where the heat builds."],
          fig=figs.power,
@@ -248,7 +248,7 @@ def chapter(i, c):
 
 
 # ------------------------------------------------------------------ charts
-KEY = '<ul class="key" aria-label="Colour key">' + "".join(f'<li style="--c:var(--{c["c"]})">{e(c["nav"] if c["nav"] != "Coolant" else "Coolant distribution")}</li>' for c in CH) + "</ul>"
+KEY = '<ul class="key" aria-label="Colour key">' + "".join(f'<li style="--c:var(--{c["c"]})">{e({"CDUs": "Coolant distribution", "Power Connectors": "Power"}.get(c["nav"], c["nav"]))}</li>' for c in CH) + "</ul>"
 
 
 def chart(cid, lo, hi, ticks, rows, unit):
@@ -418,10 +418,10 @@ def space():
 # ------------------------------------------------------------------ the page
 BASE = "https://albuhrrito.github.io/astro-data-center-cooling/"
 MAIN = "https://www.astrotestlab.com/"
-DESC = "ASTRO is a test lab in Los Angeles for space and now AI hardware. We 3D print prototypes, test parts and validate new technologies."
+DESC = "ASTRO is a Los Angeles test lab for space and data center hardware. Send us your data center cooling sample, and we’ll help you get it ready for your customer."
 HEAD_JS = "(d=>{d.className=matchMedia('(prefers-reduced-motion: reduce)').matches?'js':'js motion';try{if(localStorage.theme==='light')d.dataset.theme='light'}catch{}})(document.documentElement)"
 MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.8 8.8 0 0 1 9.4 3.5a8.8 8.8 0 1 0 11.1 11.1z"/></svg>'
-nav = "".join(f'<a href="#{c["id"]}" style="--c:var(--{c["c"]})">{e(c["nav"])}</a>' for c in CH) + '<a href="#all-specs">All specs</a>'
+nav = "".join(f'<a href="#{c["id"]}" style="--c:var(--{c["c"]})">{e(c["nav"])}</a>' for c in CH) + '<a href="#all-specs">All specs</a><a href="#space">Why ASTRO</a>'
 opts = "".join(f"<option>{e(c['part'])}</option>" for c in CH) + "<option>Something else</option>"
 
 # each file's address carries a fingerprint of its contents, so a browser can never pair this page with an old copy
@@ -464,7 +464,7 @@ page = f'''<!DOCTYPE html>
     <div class="wrap">
       <a class="logo" href="{MAIN}" aria-label="ASTRO main site"><img src="img/astro-wordmark-black.svg" alt="ASTRO" width="560" height="132"></a>
       <nav class="nav" aria-label="Chapters">{nav}</nav>
-      <details class="menu"><summary>Find a part</summary><nav aria-label="Chapters, menu">{nav}<a href="#space">Tested for space</a></nav></details>
+      <details class="menu"><summary>Find a part</summary><nav aria-label="Chapters, menu">{nav}</nav></details>
       <button class="theme" type="button" role="switch" aria-checked="true" aria-label="Dark mode" title="Dark mode" hidden>{MOON}<i></i></button>
       <a class="btn btn-s" href="#contact">Contact</a>
     </div>
@@ -475,8 +475,8 @@ page = f'''<!DOCTYPE html>
       <div class="wrap">
         <div class="hero-text">
           <h1>Chill.</h1>
-          <p class="big">ASTRO is a test lab in Los Angeles for space and now AI hardware. We 3D print prototypes, test parts and validate new technologies.</p>
-          <p class="acts"><a class="btn" href="#contact" data-topic="talk">Book 30 minutes to talk</a> <a class="lnk" href="#parts">Find your part</a></p>
+          <p class="big">{DESC}</p>
+          <p class="acts"><a class="btn" href="#contact">Book 30 minutes to talk</a> <a class="lnk" href="#parts">Find your part</a></p>
           <p class="certs">ISO/IEC 17025 accredited. AS9100 and ISO 9001 certified.</p>
         </div>
         <figure class="fig hero-fig" data-auto>
@@ -488,9 +488,10 @@ page = f'''<!DOCTYPE html>
     <section class="map" id="parts" aria-labelledby="parts-h">
       <div class="wrap">
         <div class="map-head">{PIPE}
+          <p class="over">Making AI Cool</p>
           <h2 id="parts-h">From the chip to the rack.</h2>
-          <p class="big">Tested to Open Compute Project (OCP) specs.</p>
-          <p class="terms">OCP is an industry group that shares open designs and test requirements for data center hardware.</p>
+          <p class="big">Test plans built from OCP specs</p>
+          <p class="terms">OCP, the Open Compute Project, is an industry group that shares open designs and test requirements for data center hardware.</p>
         </div>
         <ol class="rows">
 {linemap()}
@@ -564,18 +565,13 @@ page = f'''<!DOCTYPE html>
         </div>
         <div class="desk">
           <form id="form" action="mailto:sales@astrotestlab.com" method="post" enctype="text/plain" novalidate>
-            <fieldset>
-              <legend>How can we help?</legend>
-              <label class="opt"><input type="radio" name="topic" value="talk" checked><span><strong>Book 30 minutes to talk</strong> With one of our engineers.</span></label>
-              <label class="opt"><input type="radio" name="topic" value="drawing"><span><strong>Send a drawing or part</strong> We’ll tell you what to test.</span></label>
-              <label class="opt"><input type="radio" name="topic" value="print"><span><strong>Print a prototype</strong> We’ll 3D print it, then test it.</span></label>
-            </fieldset>
+            <h3>How can we help?</h3>
             <div class="two">
               <p class="field"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" required aria-describedby="name-e"><span class="err" id="name-e"></span></p>
               <p class="field"><label for="email">Work email</label><input id="email" name="email" type="email" inputmode="email" autocomplete="email" required aria-describedby="email-e"><span class="err" id="email-e"></span></p>
             </div>
-            <p class="field"><label for="part">Part <span>(optional)</span></label><select id="part" name="part"><option value="">Choose one</option>{opts}</select></p>
-            <p class="field"><label for="msg" id="msg-l">What would you like to cover, and when are you free?</label><textarea id="msg" name="message" rows="5" maxlength="1200" required aria-describedby="msg-e msg-n"></textarea><span class="err" id="msg-e"></span></p>
+            <p class="field"><label for="part">Part Type <span>(optional)</span></label><select id="part" name="part"><option value="">Choose one</option>{opts}</select></p>
+            <p class="field"><label for="msg">What would you like to cover, and when are you free?</label><textarea id="msg" name="message" rows="5" maxlength="1200" required aria-describedby="msg-e msg-n"></textarea><span class="err" id="msg-e"></span></p>
             <p class="hint" id="msg-n">Please describe drawings here rather than attaching them. We’ll reply with how to send the file.</p>
             <p class="acts"><button class="btn" type="submit">Open in my email app</button> <button class="btn btn-o" type="button" id="copy-msg" hidden>Copy message</button></p>
             <p class="status" role="status" id="status"></p>

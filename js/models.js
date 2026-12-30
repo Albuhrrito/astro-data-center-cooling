@@ -13,9 +13,9 @@ function coupling(k) {
   const IN = 1.1; // how far the plug goes in
 
   /* socket body, bore 0.72 */
-  ax.add(cutaway([[0.72, 0], [0.86, 0], [0.88, -0.03], [0.88, -1.72], [0.94, -1.76], [0.94, -2.02], [0.7, -2.08], [0.7, -2.62], [0.52, -2.66], [0.52, -3.3], [0.3, -3.3], [0.3, -2.56], [0.72, -2.26]], steel, cut, steelG));
+  ax.add(cutaway([[0.72, 0], [0.86, 0], [0.88, -0.03], [0.88, -1.72], [0.94, -1.76], [0.94, -2.02], [0.83, -2.08], [0.83, -2.6], [0.52, -2.68], [0.52, -3.3], [0.3, -3.3], [0.3, -2.56], [0.72, -2.26]], steel, cut, steelG));
   // wrench flats and thread into the manifold
-  ax.add(mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.42, 6), steelG, 0, -2.36, 0));
+  ax.add(mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.42, 6), steelG, 0, -2.36, 0));
   /* locking sleeve with grip ribs: slides back to take the plug, then springs forward */
   const lock = new THREE.Group(); ax.add(lock);
   lock.add(cutaway([[0.9, 0.03], [1.04, 0.03], [1.1, -0.04], [1.1, -0.2], [1.06, -0.24], [1.06, -1.28], [1.1, -1.32], [1.1, -1.5], [1.05, -1.55], [0.9, -1.55]], plum, plumC, plumG));
@@ -44,7 +44,7 @@ function coupling(k) {
   for (let i = 0; i < 3; i++) { const l = box(0.46, 0.08, 0.06, brass), a = i * Math.PI * 2 / 3 + 0.9; l.position.set(Math.sin(a) * 0.34, 2.0, Math.cos(a) * 0.34); l.rotation.y = a - Math.PI / 2; plug.add(l); }
   plug.add(new THREE.Mesh(turned([[0.13, 1.95], [0.22, 1.95], [0.22, 2.05], [0.13, 2.05]]), brass));
   /* hose with crimp collar */
-  const hoseG = glass(matte('#22282b', 0.75), 0.04, 0.4);
+  const hoseG = glass(matte('#22282b', 0.75, { side: THREE.DoubleSide }), 0.04, 0.4);
   const path = new THREE.CatmullRomCurve3([V(0, 2.25, 0), V(0, 3.2, 0), V(0.18, 4.1, 0), V(0.85, 4.85, 0), V(1.9, 5.2, 0)]);
   plug.add(tube(path, 0.6, hoseG, 80));
   plug.add(mesh(new THREE.CylinderGeometry(0.67, 0.67, 0.62, 48, 1, true), glass(metal('#b9c2c6', 0.3, { side: THREE.DoubleSide })), 0, 2.72, 0));
@@ -237,14 +237,16 @@ function cdu(k) {
   group.add(box(0.04, H - 0.3, D - 0.3, panelG, -W / 2 + 0.02, 0, 0), box(0.04, H - 0.3, D - 0.3, panelG, W / 2 - 0.02, 0, 0), box(W - 0.3, H - 0.3, 0.04, panelG, 0, 0, -D / 2 + 0.02));
 
   /* brazed plate heat exchanger: thin stainless plates between two thick covers, four ports on the front */
-  const hx = new THREE.Group(); hx.position.set(-1.45, 0.0, -0.1); group.add(hx);
+  const hx = new THREE.Group(); hx.position.set(-1.25, 0.0, -0.1); group.add(hx);
   const hs = roundRect(1.3, 3.5, 0.24), ex = (d, m, z) => { const g = new THREE.ExtrudeGeometry(hs, { depth: d, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, z); return new THREE.Mesh(g, m); };
   const herring = decal(1.3, 3.5, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.lineWidth = 5; for (let y = -w; y < h + w; y += 20) { g.strokeStyle = 'rgba(20,40,50,.5)'; g.beginPath(); g.moveTo(0, y + w / 2); g.lineTo(w / 2, y); g.lineTo(w, y + w / 2); g.stroke(); g.strokeStyle = 'rgba(235,245,250,.75)'; g.beginPath(); g.moveTo(0, y + w / 2 + 7); g.lineTo(w / 2, y + 7); g.lineTo(w, y + w / 2 + 7); g.stroke(); } });
   hx.add(ex(0.09, steel, -0.72), ex(0.09, steelG, 0.63));
   const NP = 20, edges = []; for (let i = 0; i < NP; i++) { const m = ex(0.016, i % 2 ? steelG : glass(metal('#a9764a', 0.35), 0.06, 0.6), -0.6 + i * 0.0625); hx.add(m); }
   const hf = mesh(new THREE.PlaneGeometry(1.05, 3.0), new THREE.MeshBasicMaterial({ map: herring, transparent: true, depthWrite: false }), 0, 0, 0.628); hf.userData.flat = true; hf.renderOrder = 3; hx.add(hf);
   for (const [x, y] of [[-0.38, 1.4], [0.38, 1.4], [-0.38, -1.4], [0.38, -1.4]]) { const f = new THREE.Mesh(turned([[0.15, 0], [0.24, 0], [0.24, 0.06], [0.2, 0.08], [0.2, 0.2], [0.15, 0.2]]), steelG); f.rotation.x = Math.PI / 2; f.position.set(x, y, 0.72); hx.add(f); }
+  // stand: a shelf on four legs, and a strap across the top held to the back frame
   for (const y of [-1.86, 1.86]) hx.add(box(1.5, 0.08, 1.5, frame, 0, y, -0.02));
+  for (const x of [-0.68, 0.68]) { for (const z of [-0.68, 0.64]) hx.add(box(0.1, 1.05, 0.1, frame, x, -2.4, z)); hx.add(box(0.1, 0.1, 0.72, frame, x, 1.86, -1.05), box(0.1, 1.2, 0.1, frame, x, 2.42, -1.33)); }
 
   /* water sheets between the plates: server side runs down and cools, building side runs up and warms */
   const sec = water({ k: 1.5 }), pri = water({ k: 1.5, cool: '#23b7c9', mid: '#7f8fb0', hot: '#e08a4a' });
@@ -261,15 +263,18 @@ function cdu(k) {
     const c = route(pts, bend), n = Math.round(c.getLength() * 16); group.add(tube(c, r, steelG, n)); clamps.forEach((t) => group.add(clampRing(c, t, r)));
     const w = waterTube(mat, c, r * 0.84, { t0, scale: 0.75, heat, heat1, seg: n }); group.add(w); lines.push(c); return w.userData.t1;
   };
-  const Z = 0.95, top = H / 2 + 0.55, r = 0.19;
+  // Every bend is wider than its pipe, and every pipe starts and ends inside a fitting.
+  const Z = 1.1, top = H / 2 + 0.55, r = 0.165;
+  const fit = ([x, y, z], [a, b, c], R, len = 0.2) => { const g = new THREE.Group(); g.add(cyl(R * 1.25, len, steelG), cyl(R * 1.5, 0.05, steelG, 0, -len / 2, 0), cyl(R * 1.5, 0.05, steelG, 0, len / 2, 0)); g.position.set(x, y, z); g.quaternion.setFromUnitVectors(V(0, 1, 0), V(a, b, c).normalize()); group.add(g); };
   // hot from the servers, through the filter, into the exchanger
-  const tA = pipe([[0.55, top, 0.5], [0.55, 2.35, 0.5]], r, sec, { heat: 1, clamps: [0.35] });
-  const tB = pipe([[0.55, 1.35, 0.5], [0.55, 1.0, 0.5], [0.55, 1.0, Z], [-0.35, 1.0, Z], [-0.35, 1.4, Z], [-1.07, 1.4, Z], [-1.07, 1.4, 0.6]], r, sec, { heat: 1, t0: tA + 1, clamps: [0.14] });
+  const tA = pipe([[0.55, top, 0.5], [0.55, 2.2, 0.5]], r, sec, { heat: 1, clamps: [0.35] });
+  const tB = pipe([[0.55, 1.45, 0.5], [0.55, 0.78, 0.5], [0.55, 0.78, Z], [-0.2, 0.78, Z], [-0.2, 1.4, Z], [-0.87, 1.4, Z], [-0.87, 1.4, 0.55]], r, sec, { heat: 1, t0: tA + 1 });
   // cooled, to the tank
-  const tC = pipe([[-1.07, -1.4, 0.6], [-1.07, -1.4, Z], [-0.3, -1.4, Z], [-0.3, -0.55, Z], [0.55, -0.55, Z], [0.55, -0.55, 0.42]], r, sec, { t0: tB + 2.4, clamps: [0.4] });
+  const tC = pipe([[-0.87, -1.4, 0.55], [-0.87, -1.4, Z], [-0.2, -1.4, Z], [-0.2, -0.55, Z], [0.55, -0.55, Z], [0.55, -0.55, 0.32]], r, sec, { t0: tB + 2.4, clamps: [0.45] });
+  fit([0.55, -0.55, 0.47], [0, 0, 1], r, 0.14);
   // building water, on its own side
-  const p0 = pipe([[-2.2, top, 1.2], [-2.2, -1.4, 1.2], [-1.83, -1.4, 1.2], [-1.83, -1.4, 0.6]], r, pri, { clamps: [0.16, 0.6] });
-  pipe([[-1.83, 1.4, 0.6], [-1.83, 1.4, 0.88], [-1.83, top, 0.88]], r, pri, { heat: 0.85, t0: p0 + 2.4, clamps: [0.82] });
+  const p0 = pipe([[-2.22, top, Z], [-2.22, -1.4, Z], [-1.63, -1.4, Z], [-1.63, -1.4, 0.55]], r, pri, { clamps: [0.16, 0.6] });
+  pipe([[-1.63, 1.4, 0.55], [-1.63, 1.4, Z], [-1.63, top, Z]], r, pri, { heat: 0.85, t0: p0 + 2.4, clamps: [0.8] });
 
   /* filter housing with its basket */
   const fl = new THREE.Group(); fl.position.set(0.55, 1.85, 0.5); group.add(fl);
@@ -284,7 +289,7 @@ function cdu(k) {
   const rs = new THREE.Group(); rs.position.set(0.55, -0.35, -0.2); group.add(rs);
   rs.add(new THREE.Mesh(turned([[0, 0.95], [0.4, 0.88], [0.62, 0.72], [0.62, -0.72], [0.4, -0.88], [0, -0.95], [0, -0.9], [0.38, -0.83], [0.58, -0.7], [0.58, 0.7], [0.38, 0.83], [0, 0.9]]), steelG), ring(0.625, 0.018, steelG, 0.72), ring(0.625, 0.018, steelG, -0.72), cyl(0.07, 0.28, steel, 0, 1.05, 0), cyl(0.11, 0.09, metal('#d9b25a', 0.3), 0, 1.22, 0));
   rs.add(cylW(0.56, 1.24, -0.12, tC, 0, sec));
-  rs.add(cyl(0.035, 1.1, glass(matte('#bfe6ff', 0.1), 0.2, 0.6), 0.3, 0, 0.64), box(0.09, 0.09, 0.14, steel, 0.3, 0.55, 0.6), box(0.09, 0.09, 0.14, steel, 0.3, -0.55, 0.6));
+  rs.add(cyl(0.035, 1.1, glass(matte('#bfe6ff', 0.1), 0.2, 0.6), -0.34, 0, 0.62), box(0.09, 0.09, 0.16, steel, -0.34, 0.55, 0.56), box(0.09, 0.09, 0.16, steel, -0.34, -0.55, 0.56));
 
   /* two pumps side by side, one shared supply pipe */
   const spin = [], tP = tC + 1.4;
@@ -300,22 +305,25 @@ function cdu(k) {
     // motor: finned casing, end cap and terminal box
     p.add(cyl(0.36, 0.78, blue, 0, 0.62, 0), cyl(0.3, 0.1, dark, 0, 1.05, 0), cyl(0.38, 0.05, blue, 0, 0.99, 0));
     p.add(many(new THREE.BoxGeometry(0.03, 0.7, 0.1), blue, [...Array(22)].map((_, q) => { const a = q / 22 * Math.PI * 2; return [Math.sin(a) * 0.39, 0.62, Math.cos(a) * 0.39, a]; })), block(0.32, 0.3, 0.2, dark, 0, 0.68, 0.5));
-    p.add(box(0.95, 0.07, 0.8, frame, 0, -0.27, 0)); for (const a of [-1, 1]) p.add(box(0.1, 0.16, 0.6, frame, a * 0.36, -0.18, 0));
-    // suction from the tank, discharge up to the header
-    if (!i) pipe([[0.55, -1.2, -0.2], [0.55, -1.75, -0.2], [0.55, -1.75, -0.6], [0.35, -1.75, -0.6], [0.35, -2.35, -0.6], [0.35, -2.35, 0.0]], 0.15, sec, { t0: tC + 1, bend: 0.25 });
-    else pipe([[0.35, -1.75, -0.6], [1.65, -1.75, -0.6], [1.65, -2.35, -0.6], [1.65, -2.35, 0.0]], 0.15, sec, { t0: tC + 1.1, bend: 0.25 });
-    pipe([[x + 0.5, -2.35, 0.42], [x + 0.5, -2.35, 0.9], [x + 0.5, -1.0, 0.9]], 0.15, sec, { t0: tP + 2.2, clamps: [0.62], bend: 0.25 });
+    p.add(box(0.95, 0.07, 0.8, frame, 0, -0.27, 0), box(0.8, 0.28, 0.66, frame, 0, -0.43, 0)); for (const a of [-1, 1]) p.add(box(0.1, 0.16, 0.6, frame, a * 0.36, -0.18, 0));
+    // suction from the tank: straight down to the first pump, with a tee across to the second
+    if (!i) { pipe([[0.35, -1.0, -0.6], [0.35, -2.35, -0.6], [0.35, -2.35, 0.02]], 0.14, sec, { t0: tC + 1 }); fit([0.35, -1.25, -0.6], [0, 1, 0], 0.14, 0.16); } else { pipe([[0.35, -1.75, -0.6], [1.65, -1.75, -0.6], [1.65, -2.35, -0.6], [1.65, -2.35, 0.02]], 0.14, sec, { t0: tC + 1.5 }); fit([0.35, -1.75, -0.6], [0, 1, 0], 0.14, 0.4); }
+    fit([x, -2.35, -0.1], [0, 0, 1], 0.14, 0.12);
+    // discharge leaves along the volute's own tangent, then turns up
+    const o = [x + 0.295, -2.35, 0.095], u = [x + 0.62, -2.35, 0.475];
+    if (!i) pipe([o, u, [u[0], -1.08, u[2]], [2.27, -1.08, u[2]]], 0.14, sec, { t0: tP + 2.2, clamps: [0.4] });
+    else { pipe([o, u, [u[0], top, u[2]]], 0.14, sec, { t0: tP + 2.2, clamps: [0.5, 0.9] }); fit([u[0], -1.08, u[2]], [0, 1, 0], 0.14, 0.4); }
+    fit([x + 0.37, -2.35, 0.18], [0.65, 0, 0.76], 0.17, 0.1);
   });
-  const tS = pipe([[0.85, -1.0, 0.9], [2.15, -1.0, 0.9], [2.15, top, 0.9]], r, sec, { t0: tP + 3.6, clamps: [0.4, 0.9] });
 
   /* touch screen, on a short arm from the frame */
   const ui = decal(1.0, 0.7, 512, (g, w, h) => { g.fillStyle = '#0c1c24'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3e96ea'; g.lineWidth = 6; g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, h * 0.62 + Math.sin(x / 38) * 18 + Math.sin(x / 13) * 6); g.stroke(); g.fillStyle = '#cfe3ec'; for (let i = 0; i < 3; i++) { g.fillRect(34 + i * 160, 40, 118, 14); g.fillRect(34 + i * 160, 70, 70, 34); } g.fillStyle = '#4fd08a'; g.beginPath(); g.arc(w - 46, h - 44, 16, 0, 7); g.fill(); });
-  group.add(block(1.12, 0.82, 0.12, dark, 1.45, 1.95, D / 2 - 0.02)); const sc = mesh(new THREE.PlaneGeometry(1.0, 0.7), new THREE.MeshBasicMaterial({ map: ui }), 1.45, 1.95, D / 2 + 0.045); sc.userData.flat = true; group.add(sc);
+  group.add(block(1.12, 0.82, 0.12, dark, 1.45, 1.95, D / 2 - 0.02), box(0.42, 0.1, 0.06, frame, 2.18, 2.15, D / 2 - 0.06), box(0.42, 0.1, 0.06, frame, 2.18, 1.75, D / 2 - 0.06)); const sc = mesh(new THREE.PlaneGeometry(1.0, 0.7), new THREE.MeshBasicMaterial({ map: ui }), 1.45, 1.95, D / 2 + 0.045); sc.userData.flat = true; group.add(sc);
 
   const at = (x, y, z) => V(x, y, z);
   return {
     group, view: { dist: 19.5, yaw: -0.4, pitch: 0.17, minPitch: -0.1, wide: 0.95, y: 0.15 },
-    tags: [['Hot, from servers', at(0.55, 3.35, 0.5), 180, -14], ['Cool, to servers', at(2.15, 2.6, 0.9), 170, 0], ['Building water', at(-2.2, 3.3, 1.2), -150, 10], ['Heat exchanger', at(-1.45, 0.3, 0.7), -240, 40], ['Filter', at(0.8, 1.85, 0.8), 210, 60], ['Tank', at(0.95, -0.3, 0.3), 230, 30], ['Pumps', at(1.9, -2.3, 0.8), 170, 20]],
+    tags: [['Hot, from servers', at(0.55, 3.35, 0.5), 180, -14], ['Cool, to servers', at(2.27, 2.6, 0.475), 150, 0], ['Building water', at(-2.22, 3.3, 1.1), -150, 10], ['Heat exchanger', at(-1.25, 0.3, 0.7), -240, 40], ['Filter', at(0.8, 1.85, 0.8), 210, 60], ['Tank', at(0.95, -0.3, 0.3), 230, 30], ['Pumps', at(1.9, -2.3, 0.8), 170, 20]],
     update(v, dt) {
       const s = 0.25 + 1.6 * v; sec.userData.speed = s; pri.userData.speed = 0.9;
       spin.forEach((m) => { m.rotation.y -= dt * (2 + 16 * v); });
@@ -361,13 +369,14 @@ function power(k) {
   const pl = roundRect(3.4, 3.7, 0.12); pl.holes.push(new THREE.Path(roundRect(1.7, 2.86, 0.06).getPoints(4))); const pg = new THREE.ExtrudeGeometry(pl, { depth: 0.09, bevelEnabled: false }); con.add(mesh(pg, glass(steel, 0.06, 0.4), 0, 0, 1.05));
   for (const x of [-1.38, 1.38]) for (const y of [-1.5, 1.5]) { const s = new THREE.Group(); s.rotation.x = Math.PI / 2; s.position.set(x, y, 1.14); s.add(cyl(0.2, 0.03, steel), hexBolt(0.11, 0.09, steel)); con.add(s); }
   // lugs, bolts and cables, two rows of four a side
-  const sheath = [matte('#b3301f', 0.55), matte('#23292c', 0.55)], curves = [];
+  const sheath = [matte('#b3301f', 0.55, { side: THREE.DoubleSide }), matte('#23292c', 0.55, { side: THREE.DoubleSide })], curves = [];
   for (const [n, p] of [[0, 1], [1, -1]]) for (let i = 0; i < 4; i++) {
     const y = -0.99 + i * 0.66, x = p * 0.72, lug = new THREE.Group(); lug.position.set(p * 0.62, y, 1.72); con.add(lug);
     lug.add(block(0.1, 0.42, 0.62, silver, p * 0.04, 0, 0.12, 0.015)); for (const z of [0.0, 0.25]) { const b = hexBolt(0.085, 0.09, steel); b.rotation.z = -p * Math.PI / 2; b.position.set(p * 0.1, 0, z); lug.add(b); }
     const cr = cyl(0.17, 0.42, silver, p * 0.12, 0, 0.62); cr.rotation.x = Math.PI / 2; lug.add(cr);
+    const endRing = (q, r0, r1, m) => { const o = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 32), glass(m, 0.05, 0.45)); o.position.copy(q.getPointAt(1)); o.quaternion.setFromUnitVectors(V(0, 0, 1), q.getTangentAt(1)); return o; };
     const c = new THREE.CatmullRomCurve3([V(x, y, 2.2), V(x, y, 2.8), V(x + p * 0.12, y + 0.05, 3.5), V(x + p * 0.4, y + 0.25, 4.4), V(x + p * 0.55, y + 0.6, 5.3)]);
-    con.add(tube(c, 0.2, glass(sheath[n], 0.05, 0.45), 50), tube(c, 0.125, cu, 50)); curves.push(c);
+    con.add(tube(c, 0.2, glass(sheath[n], 0.05, 0.45), 50), tube(c, 0.125, cu, 50), endRing(c, 0.13, 0.2, sheath[n])); curves.push(c);
     con.add(waterTube(feed, new THREE.CatmullRomCurve3([...c.points].reverse()), 0.13, { scale: 0.7, seg: 50 }));
   }
   /* current: a bright skin over the copper, from cables to blocks to beams to busbar */

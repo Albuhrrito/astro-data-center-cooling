@@ -417,21 +417,11 @@
   const form = $('#form');
   const f = form.elements;
   const status = $('#status');
-  const TOPIC = { // subject line, message prompt
-    talk: ['Book 30 minutes to talk', 'What would you like to cover, and when are you free?'],
-    drawing: ['Send a drawing or part', 'What is the part, and what does it need to survive?'],
-    print: ['Print a prototype', 'What should we print, and in what material?'],
-  };
-  const setTopic = () => { $('#msg-l').textContent = TOPIC[f.topic.value][1]; };
-  form.addEventListener('change', (e) => { if (e.target.name === 'topic') setTopic(); });
-  setTopic();
-
-  // links around the page carry their part or topic into the form
+  // links around the page carry their part type into the form
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href="#contact"]');
     if (!a) return;
     if (a.dataset.part) f.part.value = a.dataset.part;
-    if (a.dataset.topic) { f.topic.value = a.dataset.topic; setTopic(); }
   });
 
   const RULES = {
@@ -453,12 +443,12 @@
     if (bad.length) { f[bad[0]].focus(); status.textContent = ''; }
     return !bad.length;
   };
-  const subject = () => TOPIC[f.topic.value][0];
+  const subject = () => 'Data center cooling' + (f.part.value ? ': ' + f.part.value : '');
   const body = () => [
     f.message.value.trim().replace(/\r?\n/g, '\r\n'), '',
     'Name: ' + f.name.value.trim(),
     'Email: ' + f.email.value.trim(),
-    ...(f.part.value ? ['Part: ' + f.part.value] : []),
+    ...(f.part.value ? ['Part type: ' + f.part.value] : []),
   ].join('\r\n');
 
   form.addEventListener('submit', (e) => {

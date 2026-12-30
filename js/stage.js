@@ -344,7 +344,7 @@ export async function mount(el, startValue) {
   size();
   S.stages.add({ relight: (env) => { scene.environment = env; wake(); } });
   // draw once now, and make sure there is a picture before calling it loaded
-  if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+  if (renderer.compileAsync && renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, camera);
   for (let i = 0; ; i++) {
     st.last = performance.now(); paint(st.last);
     const t = document.createElement('canvas'); t.width = t.height = 24; const x = t.getContext('2d', { willReadFrequently: true });
