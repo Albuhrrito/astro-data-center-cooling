@@ -1,10 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // Static site on Cloudflare Workers: no server code. .assetsignore lists what is not published.
+  // Static site on Cloudflare Workers: the only code is tools/place.js, run once per visit for the traffic globe. .assetsignore lists what is not published.
   "name": "astrocoolinglab",
+  "main": "tools/place.js",
   "compatibility_date": "2026-12-29",
   "workers_dev": true,
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/place"],
     "directory": "./",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"

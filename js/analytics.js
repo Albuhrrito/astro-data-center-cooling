@@ -1,5 +1,5 @@
 // Visit counts through PostHog: self-hosted, no cookies, only on astrocoolinglab.com.
-// It counts page views and the few actions below. Nothing typed into the contact form is ever sent.
+// It counts page views, the rough place each visit comes from and the few actions below. Nothing typed into the contact form is ever sent.
 import posthog from './vendor/posthog-1.467.17.slim.js';
 
 // The project key is public by design: it can only add events, never read them.
@@ -15,6 +15,11 @@ if (live) {
     disable_session_recording: true, disable_surveys: true, advanced_disable_flags: true, disable_external_dependency_loading: true,
   });
   const send = (name, props = {}) => posthog.capture(name, props, { transport: 'sendBeacon' });
+
+  // Once per visit, record the rough place (city, region, country) for the traffic globe. See tools/place.js.
+  const arriving = () => { try { return new URL(document.referrer).hostname !== location.hostname; } catch { return true; } };
+  if (navigator.doNotTrack !== '1' && arriving()) fetch('/api/place').then((r) => (r.status === 200 ? r.json() : null)).then((p) => { if (p) send('visitor_place', p); }).catch(() => {});
+
   const part = (el) => el.closest('section[id], article[id]')?.id;
   const tried = new Set();
 
